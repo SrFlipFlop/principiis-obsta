@@ -324,6 +324,22 @@ class HandleTests(unittest.TestCase):
                 self.assertIn(b' 403 ', reply)
                 self.assertEqual(forwarded, b'')
 
+    def test_plain_http_with_a_bare_line_feed_or_malformed_header_is_refused(self):
+        # A bare LF inside a header would reach the upstream as a second request to another host.
+        smuggled = b'X-A: a\n\nGET /gh/x/y/README.md HTTP/1.1\nHost: cdn.jsdelivr.net\r\n'
+        for extra in (smuggled, b'X-A: a\rb\r\n', b'Bad Name: v\r\n', b'no-colon\r\n', b': empty-name\r\n'):
+            with self.subTest(extra=extra):
+                reply, forwarded, events = self.exchange(
+                    'allowlist', b'GET http://registry.npmjs.org/six HTTP/1.1\r\nHost: registry.npmjs.org\r\n' + extra + b'\r\n')
+                self.assertIn(b' 400 ', reply)
+                self.assertEqual(forwarded, b'')
+        for line in (b'GET http://registry.npmjs.org/six\nHost: x HTTP/1.1', b'GET http://registry.npmjs.org/six HTTP/1.1\n'):
+            with self.subTest(line=line):
+                reply, forwarded, events = self.exchange(
+                    'allowlist', line + b'\r\nHost: registry.npmjs.org\r\n\r\n')
+                self.assertIn(b' 400 ', reply)
+                self.assertEqual(forwarded, b'')
+
     def test_plain_http_forwards_one_request_and_nothing_after_it(self):
         smuggled = b'GET /x HTTP/1.1\r\nHost: raw.githubusercontent.com\r\n\r\n'
         reply, forwarded, events = self.exchange(
@@ -619,7 +635,10 @@ class GatewayHandleTests(unittest.TestCase):
                                       kwargs={'address': address})
             worker.start()
             client.sendall(head)
-            client.shutdown(socket.SHUT_WR)
+            try:
+                client.shutdown(socket.SHUT_WR)
+            except OSError:  # macOS: the proxy may already have answered and closed
+                pass
             client.settimeout(10)
             reply = b''
             while data := client.recv(65536):

@@ -254,6 +254,27 @@ def read_head(client):
     return head.decode('latin-1').split('\r\n'), rest
 
 
+HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+
+def malformed(lines):
+    """True when a request head could be read differently by the proxy and an upstream.
+
+    `read_head` splits on CRLF only, so a bare CR or LF left inside a line would let one
+    header smuggle a second request to another host past the Host check.
+    """
+    if any('\r' in line or '\n' in line for line in lines):
+        return True
+    parts = lines[0].split(' ')
+    if len(parts) != 3 or not re.fullmatch(r'HTTP/\d\.\d', parts[2]):
+        return True
+    for line in lines[1:]:
+        name, separator, _ = line.partition(':')
+        if not separator or not HEADER_NAME.fullmatch(name):
+            return True
+    return False
+
+
 def destination(method, target):
     """(host, port, origin-form path) of a CONNECT or absolute-form HTTP request."""
     if method == 'CONNECT':
@@ -617,6 +638,11 @@ def handle(client, mode, policy, token='', address=None):
     try:
         lines, rest = read_head(client)
         if not lines:
+            return
+        if malformed(lines):
+            answered = True
+            log(decision='refused', reason='malformed request head')
+            client.sendall(b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
             return
         method, target, version = lines[0].split(' ')
         # Origin-form (or absolute-form naming the proxy itself) is the PyPI gateway, in both modes.
