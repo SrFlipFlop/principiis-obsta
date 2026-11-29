@@ -760,53 +760,60 @@ class DevelopmentRuntime:
         remove_tree(previous)
 
     def start_egress(self, egress, model_token=''):
-        """Create the internal network and the proxy that is its only route out; return the proxy address.
-
-        The proxy starts on the internal network alone, binds to its address there, and
-        only then joins its own per-run outside network. It never joins the default
-        bridge, so no other container can reach it. It reads `model_token` from its
-        environment: it is the credential that `model_domains` require, and never
-        appears on a command line.
-        """
-        c = self.config
-        docker_run(c['docker'], ['network', 'create', '--driver', 'bridge', '--internal', '--ipv6=false',
-                                 egress['network']])
-        network = json.loads(docker_run(c['docker'], ['network', 'inspect', egress['network']]))[0]
-        if network.get('Internal') is not True:
-            raise ValueError('development network is not internal')
-        if network.get('EnableIPv6'):
-            raise ValueError('development network has IPv6 enabled')
-        docker_run(c['docker'], ['network', 'create', '--driver', 'bridge', '--ipv6=false', egress['outside_network']])
-        # The alias exists on the internal network only (Docker's embedded DNS there); the
-        # outside network joined below does not carry it.
-        docker_run(c['docker'], ['run', '--detach', '--name', egress['container'], '--network', egress['network'],
-                                 '--network-alias', GATEWAY_NAME, *restrictions(), '--env', MODEL_TOKEN_VARIABLE, '--entrypoint', 'python', c['image'],
-                                 '-I', '-S', '-c', EGRESS_PROXY.read_text(), self.egress,
-                                 json.dumps(self.allowlist), str(EGRESS_PORT), 'own-address'],
-                   env={**docker_environment(), MODEL_TOKEN_VARIABLE: model_token})
-        status = json.loads(docker_run(c['docker'], ['inspect', egress['container']]))[0]
-        address = status['NetworkSettings']['Networks'][egress['network']]['IPAddress']
-        listening = self.proxy_listening(egress['container'])
-        if listening != address:
-            raise ValueError(f'egress proxy must listen only on its internal address {address}, not {listening}')
-        docker_run(c['docker'], ['network', 'connect', egress['outside_network'], egress['container']])
-        return address
+        """Create the internal network and its proxy; see `start_egress` (module level)."""
+        return start_egress(self.config['docker'], self.config['image'], egress, self.allowlist, self.egress, model_token)
 
     def proxy_listening(self, container, *, timeout=15):
-        """The address in the proxy's `listening` log line, waiting for it to appear."""
-        deadline = time.monotonic() + timeout
-        while True:
-            for line in docker_run(self.config['docker'], ['logs', container]).splitlines():
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(event, dict) and event.get('event') == 'listening':
-                    return event.get('address')
-            if time.monotonic() > deadline:
-                raise ValueError('egress proxy did not report its listening address')
-            time.sleep(.2)
+        return proxy_listening(self.config['docker'], container, timeout=timeout)
 
+
+def start_egress(docker, image, egress, allowlist, mode='allowlist', model_token=''):
+    """Create the internal network and the proxy that is its only route out; return the proxy address.
+
+    The proxy starts on the internal network alone, binds to its address there, and
+    only then joins its own per-run outside network. It never joins the default
+    bridge, so no other container can reach it. It reads `model_token` from its
+    environment: it is the credential that `model_domains` require, and never
+    appears on a command line. Evaluation preparation (#101) passes no token, so
+    model hosts stay refused.
+    """
+    docker_run(docker, ['network', 'create', '--driver', 'bridge', '--internal', '--ipv6=false', egress['network']])
+    network = json.loads(docker_run(docker, ['network', 'inspect', egress['network']]))[0]
+    if network.get('Internal') is not True:
+        raise ValueError('development network is not internal')
+    if network.get('EnableIPv6'):
+        raise ValueError('development network has IPv6 enabled')
+    docker_run(docker, ['network', 'create', '--driver', 'bridge', '--ipv6=false', egress['outside_network']])
+    # The alias exists on the internal network only (Docker's embedded DNS there); the
+    # outside network joined below does not carry it.
+    docker_run(docker, ['run', '--detach', '--name', egress['container'], '--network', egress['network'],
+                        '--network-alias', GATEWAY_NAME, *restrictions(), '--env', MODEL_TOKEN_VARIABLE, '--entrypoint', 'python', image,
+                        '-I', '-S', '-c', EGRESS_PROXY.read_text(), mode,
+                        json.dumps(allowlist), str(EGRESS_PORT), 'own-address'],
+               env={**docker_environment(), MODEL_TOKEN_VARIABLE: model_token})
+    status = json.loads(docker_run(docker, ['inspect', egress['container']]))[0]
+    address = status['NetworkSettings']['Networks'][egress['network']]['IPAddress']
+    listening = proxy_listening(docker, egress['container'])
+    if listening != address:
+        raise ValueError(f'egress proxy must listen only on its internal address {address}, not {listening}')
+    docker_run(docker, ['network', 'connect', egress['outside_network'], egress['container']])
+    return address
+
+
+def proxy_listening(docker, container, *, timeout=15):
+    """The address in the proxy's `listening` log line, waiting for it to appear."""
+    deadline = time.monotonic() + timeout
+    while True:
+        for line in docker_run(docker, ['logs', container]).splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get('event') == 'listening':
+                return event.get('address')
+        if time.monotonic() > deadline:
+            raise ValueError('egress proxy did not report its listening address')
+        time.sleep(.2)
 
 
 COPY_TIMEOUT = 900
