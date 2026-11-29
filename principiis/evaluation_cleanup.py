@@ -17,12 +17,24 @@ def _allocation(store, assessment):
     allocation = store.record(path)
     if not isinstance(allocation, dict):
         raise ValueError('invalid evaluation runtime allocation')
-    names = allocation.get('containers')
-    if (not isinstance(names, dict) or set(names) != {'application', 'evaluator'}
-            or not re.fullmatch(r'po-app-[0-9a-f]{32}', names['application'])
-            or not re.fullmatch(r'po-eval-[0-9a-f]{32}', names['evaluator'])):
+    names, networks = allocation.get('containers'), allocation.get('networks', [])
+    check_identities(names, networks)
+    return path, digest(path), names, networks
+
+
+PATTERNS = {'application': r'po-app-[0-9a-f]{32}', 'evaluator': r'po-eval-[0-9a-f]{32}',
+            'preparation': r'po-prep-[0-9a-f]{32}', 'preparation_egress': r'po-prep-egress-[0-9a-f]{32}'}
+
+
+def check_identities(names, networks):
+    """Only the controller's own container and network names may be removed (#101 adds preparation)."""
+    if (not isinstance(names, dict) or not {'application', 'evaluator'} <= set(names) <= set(PATTERNS)
+            or ('preparation' in names) != ('preparation_egress' in names)
+            or not all(isinstance(value, str) and re.fullmatch(PATTERNS[key], value) for key, value in names.items())):
         raise ValueError('retained evaluation container identities are unavailable')
-    return path, digest(path), names
+    if (not isinstance(networks, list) or len(networks) not in ((0, 2) if 'preparation' in names else (0,))
+            or not all(isinstance(n, str) and re.fullmatch(r'po-prep-(?:net|out)-[0-9a-f]{32}', n) for n in networks)):
+        raise ValueError('retained evaluation network identities are unavailable')
 
 
 def pending(store):
@@ -34,12 +46,14 @@ def pending(store):
             continue
         entry = {key: assessment[key] for key in ('artifact', 'checkpoint', 'attempt', 'session_id')}
         try:
-            path, allocation_sha256, containers = _allocation(store, assessment)
+            path, allocation_sha256, containers, networks = _allocation(store, assessment)
             if any(receipt.get('outcome') == 'removed'
                    and receipt.get('session_id') == assessment['session_id']
                    and receipt.get('runtime_allocation_sha256') == allocation_sha256 for receipt in receipts):
                 continue
             entry.update(runtime_allocation=str(path), runtime_allocation_sha256=allocation_sha256, containers=containers)
+            if networks:
+                entry['networks'] = networks
         except (OSError, ValueError, TypeError, KeyError) as error:
             entry['error'] = str(error)
         unresolved.append(entry)
@@ -63,16 +77,19 @@ def cleanup(store, step):
         started = time.monotonic()
         errors = []
         try:
-            for name in reversed(list(entry['containers'].values())):
-                command = {'argv': docker_command(docker, ['rm', '-f', name])}
+            removals = ([['rm', '-f', name] for name in reversed(list(entry['containers'].values()))]
+                        + [['network', 'rm', name] for name in entry.get('networks', [])])
+            for argv in removals:
+                name = argv[-1]
+                command = {'argv': docker_command(docker, argv)}
                 record['commands'].append(command)
                 write_json(path, record)
                 try:
                     removed = subprocess.run(command['argv'], capture_output=True, text=True,
                                              timeout=20, env=docker_environment())
                     command.update(stdout=removed.stdout, stderr=removed.stderr, exit_status=removed.returncode)
-                    absent = bool(re.fullmatch(r'(?:Error response from daemon: )?No such container: '
-                                              + re.escape(name), removed.stderr.strip()))
+                    absent = bool(re.fullmatch(r'(?:Error response from daemon: )?(?:No such container: |No such network: |network )'
+                                              + re.escape(name) + r'(?: not found)?', (removed.stderr.strip().splitlines() or [''])[0].strip()))
                     command['absent_before_cleanup'] = absent
                     if removed.returncode and not absent:
                         raise ValueError('Docker cleanup failed; see retained command stderr')

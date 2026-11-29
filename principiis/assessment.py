@@ -96,10 +96,9 @@ def load_declaration(store, declaration_path, package):
         if not isinstance(step, dict):
             raise ValueError('invalid evaluator step declaration')
         _contract(dependency(step.get('contract')))
-        command = step.get('app_command')
-        if (not isinstance(command, list) or not command
-                or not all(isinstance(arg, str) and arg and '\0' not in arg for arg in command)):
-            raise ValueError('explicit candidate startup argv required')
+        validate_argv(step.get('app_command'), 'explicit candidate startup')
+        if 'prepare_command' in step:
+            validate_argv(step['prepare_command'], 'candidate preparation')
     dependency(manifest.get('seccomp'))
     dependencies = json.loads(dependency(manifest.get('dependency_manifest')).read_text())
     if (not isinstance(dependencies, dict) or dependencies.get('complete') is not True
@@ -121,6 +120,14 @@ def load_declaration(store, declaration_path, package):
     return {'schema_version': 1, 'version': manifest['version'], 'manifest': str(path),
             'manifest_sha256': digest(path), 'files': files, 'declaration': manifest,
             'package_sha256': digest(package / 'package.json')}
+
+
+def validate_argv(command, what):
+    """A nonempty argv of nonempty strings without NUL bytes."""
+    if (not isinstance(command, list) or not command
+            or not all(isinstance(arg, str) and arg and '\0' not in arg for arg in command)):
+        raise ValueError(f'{what} argv required')
+    return command
 
 
 def bind(store, declaration_path, package=None):
@@ -163,4 +170,6 @@ class RestrictedEvaluator:
                    '--evaluator-command', json.dumps(evaluator_command(self.manifest)),
                    '--seccomp', str(self._file(self.manifest['seccomp'])),
                    '--app-command', json.dumps(settings['app_command']), '--docker', self.docker]
+        if 'prepare_command' in settings:
+            command += ['--prepare-command', json.dumps(settings['prepare_command'])]
         return execute(command, REPOSITORY, '', stdout, stderr, termination_grace_seconds=75)

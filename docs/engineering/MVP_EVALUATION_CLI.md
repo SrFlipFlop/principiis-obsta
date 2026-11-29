@@ -96,7 +96,8 @@ development contexts and public Git.
 The declaration includes `version`, `complete`, an optional `evaluator_command` argv
 (default `["node", "/oracle/check.cjs"]`), `requests` (released path/hash pairs), `files` (private dependency path/hash pairs),
 `runtime_image`, `evaluator_images` keyed by frozen checkpoint ID, and `steps` mapping
-each checkpoint to its `contract` and `app_command`. `seccomp` and
+each checkpoint to its `contract`, `app_command` and optional `prepare_command` (see
+[candidate preparation](../RESTRICTED_EVALUATION.md#candidate-preparation-and-readiness-101)). `seccomp` and
 `dependency_manifest` name hashed dependencies. The dependency inventory maps exact
 image IDs to resolved package names/versions and hashed preparation receipts.
 Binding retains frozen public/private metadata copies so historical reports remain
