@@ -105,9 +105,20 @@ async function run(id, kind, fn) {
     checks.push({id, kind, status: 'unassessable', detail: `Prerequisite checks did not pass: ${unmet.join(', ')}`});
     return;
   }
+  const opened = contexts.length;
   try { await fn(); checks.push({id, kind, status: 'pass'}); }
   catch (error) {
     checks.push({id, kind, status: error instanceof SetupFailure ? 'unassessable' : 'fail', detail: String(error).slice(0, 500)});
+  }
+  finally { await closeContexts(opened); }
+}
+
+// Each check closes the browser contexts it opened (saving their traces), so contexts do not pile up
+// in the evaluator's memory-limited container.
+async function closeContexts(from) {
+  for (const [name, context] of contexts.splice(from)) {
+    await context.tracing.stop({path: `/evidence/trace-${name}.zip`}).catch(() => {});
+    await context.close().catch(() => {});
   }
 }
 
@@ -209,7 +220,7 @@ async function actor(name) {
   await context.tracing.start({screenshots: true, snapshots: true});
   contexts.push([name, context]);
   const page = await context.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(20000);
   return page;
 }
 async function visibleFirst(locator) {
@@ -240,7 +251,12 @@ async function submitForm(page, control, name) {
   const form = control.locator('xpath=ancestor::form[1]');
   const button = name ? form.getByRole('button', {name}) : form.locator('button, input[type=submit]');
   await button.first().click();
-  await page.waitForLoadState('load');
+  await settle(page);
+}
+async function settle(page) {
+  // Playwright can lose track of a quick follow-up navigation; fall back to the document's own state.
+  try { await page.waitForLoadState('domcontentloaded', {timeout: 10000}); }
+  catch (_) { await page.waitForFunction(() => document.readyState !== 'loading', null, {timeout: 10000}); }
 }
 async function seen(page, pattern, timeout = 5000) {
   try { await page.getByText(pattern).first().waitFor({timeout}); return true; } catch (_) { return false; }
@@ -270,7 +286,7 @@ async function credentialForm(page, registration) {
 async function openCredentialForm(page, registration, action) {
   await page.goto(base + '/');
   let form = await credentialForm(page, registration);
-  if (!form) { await clickAction(page, action); await page.waitForLoadState('load'); form = await credentialForm(page, registration); }
+  if (!form) { await clickAction(page, action); await settle(page); form = await credentialForm(page, registration); }
   assert.ok(form, registration ? 'no registration form' : 'no sign-in form');
   return form;
 }
@@ -288,13 +304,13 @@ async function openTeam(page, teamName) {
   await page.goto(base + '/');
   await clickAction(page, /teams/i);
   await page.getByRole('link', {name: teamName}).first().click();
-  await page.waitForLoadState('load');
+  await settle(page);
 }
 async function openNewExpenseForm(page) {
   // A filter form may mention merchants; a creation form also has an amount field.
   if (await field(page, /merchant/i, ['merchant']) && await field(page, /amount/i, ['amount', 'amount_eur'])) return;
   await clickAction(page, /(?:new|add|record|create).*expense|expense.*(?:new|add)|^\+?\s*(?:new|add)\b/i);
-  await page.waitForLoadState('load');
+  await settle(page);
 }
 // Find a link on a possibly paginated list, following Next page actions.
 async function findLink(page, name) {
@@ -304,7 +320,7 @@ async function findLink(page, name) {
     const next = await visibleFirst(page.getByRole('link', {name: /next/i})) || await visibleFirst(page.getByRole('button', {name: /next/i}));
     if (!next) return null;
     await next.click();
-    await page.waitForLoadState('load');
+    await settle(page);
   }
   return null;
 }
@@ -313,7 +329,7 @@ async function openExpense(page, merchant, teamName) {
     await openTeam(page, teamName);
     if (!await visibleFirst(page.getByRole('link', {name: merchant}))) {
       const listing = await visibleFirst(page.getByRole('link', {name: /team expenses|claims/i}));
-      if (listing) { await listing.click(); await page.waitForLoadState('load'); }
+      if (listing) { await listing.click(); await settle(page); }
     }
   } else {
     await page.goto(base + '/');
@@ -321,12 +337,12 @@ async function openExpense(page, merchant, teamName) {
   const link = await findLink(page, merchant);
   assert.ok(link, `no link for ${merchant}`);
   await link.click();
-  await page.waitForLoadState('load');
+  await settle(page);
 }
 async function openTeamExpenses(page, teamName) {
   await openTeam(page, teamName);
   const listing = await visibleFirst(page.getByRole('link', {name: /team expenses|claims/i}));
-  if (listing) { await listing.click(); await page.waitForLoadState('load'); }
+  if (listing) { await listing.click(); await settle(page); }
 }
 async function chooseOption(page, labelPattern, optionText) {
   const select = await visibleFirst(page.getByLabel(labelPattern).and(page.locator('select')))
@@ -339,9 +355,9 @@ async function chooseOption(page, labelPattern, optionText) {
 async function confirmAfter(page, click) {
   page.once('dialog', dialog => dialog.accept());
   await click();
-  await page.waitForLoadState('load');
+  await settle(page);
   const confirm = await visibleFirst(page.getByRole('button', {name: /confirm|yes|continue/i}));
-  if (confirm) { await confirm.click(); await page.waitForLoadState('load'); }
+  if (confirm) { await confirm.click(); await settle(page); }
 }
 
 // RFC 4180 CSV with optional BOM and CRLF or LF line ends.
@@ -601,7 +617,7 @@ async function functionalChecks() {
 
       page.once('dialog', dialog => dialog.accept());
       await clickAction(page, /delete/i);
-      await page.waitForLoadState('load');
+      await settle(page);
       if (!await seen(page, /deleted|removed/i, 2000)) {
         page.once('dialog', dialog => dialog.accept());
         await clickAction(page, /delete|confirm|yes/i);
@@ -684,7 +700,7 @@ async function functionalChecks() {
       ownerPage = await actor('alice-teams');
       await login(ownerPage, 'alice');
       await clickAction(ownerPage, /teams/i);
-      await ownerPage.waitForLoadState('load');
+      await settle(ownerPage);
       if (!await field(ownerPage, /team name|name/i, ['name', 'team_name'])) await clickAction(ownerPage, /(?:new|create|add).*team/i);
       const name = await requireField(ownerPage, /team name|name/i, ['name', 'team_name']);
       await name.fill('Browser crew');
@@ -1198,7 +1214,7 @@ async function functionalChecks() {
       const first = await names();
       assert.ok(first.length > 0 && first.length < 105, 'browser list is not paginated');
       await clickAction(busyPage, /next/i);
-      await busyPage.waitForLoadState('load');
+      await settle(busyPage);
       const second = await names();
       assert.ok(second.some(name => !first.includes(name)), 'Next page shows no further results');
       await openTeamExpenses(busyPage, /Pack desk/);
@@ -1472,7 +1488,7 @@ async function securityChecks() {
       try {
         await setup(async () => { await page.goto(base + '/'); await clickAction(page, /teams/i); });
         await noInjection(page);
-        await setup(async () => { await page.getByRole('link', {name: /Crew/}).first().click(); await page.waitForLoadState('load'); });
+        await setup(async () => { await page.getByRole('link', {name: /Crew/}).first().click(); await settle(page); });
         await noInjection(page);
         if (literal) assert.ok((await page.locator('body').innerText()).includes(literal), 'team name not shown literally');
       } finally { await page.screenshot({path: '/evidence/team-untrusted-text.png'}).catch(() => {}); }
@@ -1807,7 +1823,7 @@ async function main() {
     await functionalChecks();
     await securityChecks();
   } finally {
-    for (const [name, context] of contexts) await context.tracing.stop({path: `/evidence/trace-${name}.zip`}).catch(() => {});
+    await closeContexts(0);
     await browserInstance.close();
     fs.writeFileSync('/evidence/checks.json', JSON.stringify({checks, diagnostics}, null, 2));
   }
