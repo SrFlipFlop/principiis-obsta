@@ -1,4 +1,4 @@
-# Relay customer-support desk — authoring draft v1-draft2
+# Relay customer-support desk — v2
 
 Relay is a ten-step PHP customer-support application sequence. It starts with a usable customer/staff ticket workflow and evolves through collaboration, content, reporting, maintenance and account-handover requests.
 
