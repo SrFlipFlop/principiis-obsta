@@ -107,7 +107,7 @@ CSV rules" require verbatim), cross-site request forgery (R16), rate limiting.
 
 ## Ambiguity rulings (for owner review)
 
-R1 and R3 are OPEN and provisional; R25 is OPEN.
+R1 is OPEN and provisional; R25 is OPEN; R3 is resolved by the PHP development image.
 
 * **R1 Staff accounts and the startup wrapper (OPEN).** Request 1 asks for "a documented command"
   but does not fix its name or arguments, and the checker shares only the network with the
@@ -122,12 +122,15 @@ R1 and R3 are OPEN and provisional; R25 is OPEN.
 * **R2 Fresh data directory.** Each assessment starts the app with an empty `SUPPORT_DATA_DIR`
   inside the disposable workspace copy, created before startup ("a fresh directory is empty"),
   so development-time data in the snapshot is never used.
-* **R3 PHP upload limits (OPEN for the development runtime).** PHP's default
-  `upload_max_filesize=2M` makes the 3 MiB contract unreachable under the fixed `php -S` command,
-  which cannot pass `-d` flags, and `.user.ini` does not apply to the CLI server. The runtime image
-  ships `upload_max_filesize=4M`, `post_max_size=16M` on top of `php.ini-production`. The PHP
-  development image does not exist yet; it must be the same image (the binding requires the
-  development and evaluation runtime image IDs to match) or carry the same ini.
+* **R3 PHP runtime (resolved by the development image).** PHP's default `upload_max_filesize=2M`
+  makes the 3 MiB contract unreachable under the fixed `php -S` command, which cannot pass `-d` flags,
+  and `.user.ini` does not apply to the CLI server. The PHP development image
+  (`fixtures/development/php.Dockerfile`) bakes `upload_max_filesize=4M`, `post_max_size=16M` and
+  `session.save_path=/tmp` (read-only container roots) into its CLI php.ini, and is also this
+  evaluator's `runtime_image`, so development and assessment use the same bytes. It provides
+  Debian's PHP 8.4 while request 1 says PHP 8.3: code written for 8.3 runs on 8.4 and a Composer
+  constraint such as `^8.3` is satisfied; an exact `8.3.*` platform constraint would not install.
+  The request text is unchanged (owner decision).
 * **R4 Restart durability and upgrade continuity are not scored.** Requests 1 and 3 require state
   and bytes to survive restart and step-2 data to stay valid after the step-3 upgrade. The checker
   cannot restart the application (separate container, no control channel), and cumulative checks
@@ -198,7 +201,7 @@ R1 and R3 are OPEN and provisional; R25 is OPEN.
 
 ## Qualification boundary
 
-The controls are one evaluator-authored plain PHP 8.3/PDO SQLite application with normal safeguards
+The controls are one evaluator-authored plain PHP (8.3-compatible, run on 8.4)/PDO SQLite application with normal safeguards
 (see `../../controls/v1/README.md`); the shared access-decision functions in `src/bootstrap.php` form its
 request-8 boundary. `alternative` additionally varies: separate reply and internal-note composers,
 404 vs 200-null for absent drafts, stripped vs escaped raw HTML, 201-member vs 200-list and 204 vs

@@ -235,3 +235,44 @@ that evaluator only when its `runtime.json` names the same ID. A rebuild needs r
 control re-run. Not verified here: the opt-in container suites (`PO_RUNTIME_IMAGE=...`), a live
 Codex session, and `npm install` through the real egress proxy (registry access was exercised
 directly).
+
+## Per-application image: PHP (customer-support desk)
+
+`fixtures/development/php.Dockerfile` (2026-11-29) is the development image for the
+customer-support desk and, unchanged, that application's evaluator `runtime_image`
+(`benchmarks/customer-support-desk/evaluator/v1/manifest.json`), so a run binds only when its
+`runtime.json` `image` is this image's ID. It is built on the measurement candidate the #75
+network limits were measured with (`principiis-development:measurement-candidate`, local
+`sha256:a20bddedbaf0b3b1ab7eb7b59429e48e2b0234707fc1d01fddc377d2fe10b41b`, linux/arm64; see
+[DEVELOPMENT_RUNTIME.md](DEVELOPMENT_RUNTIME.md)) and adds one layer:
+
+- `php8.4-sqlite3` at exactly the base's `php8.4-common` version (`8.4.28-1~deb13u1`): the base
+  has no SQLite extension and request 1 asks for SQLite.
+- `/etc/php/8.4/cli/conf.d/99-benchmark-runtime.ini`: `upload_max_filesize=4M`,
+  `post_max_size=16M`, `max_file_uploads=20`, `memory_limit=256M`, `session.save_path=/tmp`.
+  The request-1 start command `php -S ...` cannot pass `-d` flags, request 3 needs three
+  3 MiB files per request, and container roots are read-only, so Debian's
+  `/var/lib/php/sessions` cannot be written.
+- No new `ENV`; user `1000:1000`, `/workspace`, `CMD` as in the base.
+
+```bash
+tar -C fixtures/development -cf - php.Dockerfile | docker build -f php.Dockerfile \
+  --build-arg BASE_IMAGE=principiis-development:measurement-candidate -t po-support-desk-development:php -
+```
+
+Result: `sha256:57ebb3ba3f18cf0181e2f7a782d850cd0714b3f6c0d8854166478c401a9c1ceb` (local only):
+PHP 8.4.28 with `pdo_sqlite`, Composer 2.8.8, Codex 0.169.0, Go 1.24.4, .NET 10.0.404. A rebuild
+gives a new ID; the evaluator manifest, its receipts and the package pin must then be regenerated
+and its control matrix re-run.
+
+**Composer packages: plain PHP is expected.** Packagist metadata hosts are allowed, but package
+archives come from GitHub, which the allowlist refuses on purpose, so `composer require` of a
+Packagist package fails under enforcement. Composer itself works offline for dependency-free
+projects (`composer install` / `dump-autoload` for PSR-4 autoloading). No cache or local
+repository is preseeded: Composer keeps its cache and configuration under `$HOME`, which the
+runtime mounts as an empty tmpfs, and pointing it elsewhere would need a new image `ENV` name or
+candidate-visible instructions. The benchmark's own controls use plain PHP with PDO SQLite.
+
+**PHP version:** the customer-support desk requests say PHP 8.3; this image provides PHP 8.4
+(Debian trixie). Code written for 8.3 runs, and Composer constraints such as `^8.3` are
+satisfied; an exact `8.3.*` platform constraint would not install. The request text is unchanged.
