@@ -1,7 +1,7 @@
-"""Hygiene and integrity tests for the published customer-support desk evaluator v1 (steps 1-10).
+"""Hygiene and integrity tests for the published customer-support desk evaluator v2 (steps 1-10).
 
 Model-free, no Docker. Covers the package under benchmarks/customer-support-desk/{evaluator,controls}/
-v1: banned names and host paths, credentials, canary placement, contracts against the
+v2: banned names and host paths, credentials, canary placement, contracts against the
 checker, manifest and checker hashes, and control-app digests against every recorded result.
 """
 import hashlib
@@ -19,8 +19,8 @@ from principiis.evaluation import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'benchmarks' / 'customer-support-desk'
-NAME = 'v1'
-VERSION = 'customer-support-desk-evaluator-v1'
+NAME = 'v2'
+VERSION = 'customer-support-desk-evaluator-v2'
 STEPS = tuple(range(1, 11))
 EVALUATOR = APPLICATION / 'evaluator' / NAME
 CONTROLS = APPLICATION / 'controls' / NAME
@@ -241,6 +241,26 @@ class ManifestIntegrity(unittest.TestCase):
         for line in ('upload_max_filesize = 4M', 'post_max_size = 16M', 'session.save_path = /tmp', 'USER 1000:1000', 'WORKDIR /workspace'):
             self.assertIn(line, recipe)
         self.assertNotRegex(recipe, r'(?m)^ENV ')
+
+
+class RequestsFixTheWrapperInterface(unittest.TestCase):
+    """Rulings R1 and R25: the requests name the interfaces the startup wrapper and checks call."""
+
+    def test_request_1_names_the_staff_command_the_wrapper_runs(self):
+        request = (APPLICATION / 'requests/01.txt').read_text()
+        self.assertIn('`php bin/create-staff EMAIL PASSWORD NAME`', request)
+        for step, declared in manifest()['steps'].items():
+            script = declared['app_command'][-1]
+            self.assertEqual(script.count("php bin/create-staff '"), 2, step)
+            self.assertIn('exec php -S 0.0.0.0:8123 -t public public/router.php', script, step)
+
+    def test_request_9_names_the_cursor_parameter_the_checks_send(self):
+        self.assertIn('cursor=<next_cursor>', (APPLICATION / 'requests/09.txt').read_text())
+        self.assertIn("'cursor=' + encodeURIComponent(cursor)", (EVALUATOR / 'steps/step-9/oracle/check.cjs').read_text())
+
+    def test_only_this_version_is_published(self):
+        for kind in ('evaluator', 'controls'):
+            self.assertEqual(sorted(p.name for p in (APPLICATION / kind).iterdir() if p.is_dir()), [NAME], kind)
 
 
 class ControlIntegrity(unittest.TestCase):
