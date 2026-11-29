@@ -115,10 +115,13 @@ class BenchmarkPackageCLI(unittest.TestCase):
         rejected = self.init('fixture-ledger', 'unqualified', success=False)
         self.assertIn('qualified through step 0', rejected.stderr)
 
-    def test_portal_ten_step_run_is_rejected_until_its_evaluator_is_qualified(self):
+    def test_portal_ten_step_run_needs_its_evaluator_and_cannot_exceed_ten(self):
         rejected = self.init('document-portal', 'ten-steps', '--steps', '10', success=False)
-        self.assertIn('qualified through step 3', rejected.stderr)
+        self.assertIn('requires --evaluator-manifest', rejected.stderr)
         self.assertFalse((self.runs / 'ten-steps').exists())
+        beyond = self.init('document-portal', 'eleven-steps', '--steps', '11', success=False)
+        self.assertIn('qualified through step 10', beyond.stderr)
+        self.assertFalse((self.runs / 'eleven-steps').exists())
 
     def test_full_sequence_requires_the_private_evaluator_at_init(self):
         self.fixture_app()
@@ -183,18 +186,17 @@ class RepositoryPackages(unittest.TestCase):
                 for name, expected in metadata['files'].items():
                     self.assertEqual(digest(package / name), expected, name)
 
-    def test_portal_keeps_its_three_step_evaluator_binding(self):
+    def test_portal_pins_its_ten_step_evaluator_v1(self):
         metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
-        self.assertEqual(metadata['qualified_through'], 3)
-        # The private evaluator declaration digest and the frozen request bytes it pins are unchanged.
+        self.assertEqual(metadata['qualified_through'], 10)
+        # The package pins the published v1 declaration, and the request bytes it covers are unchanged.
         self.assertEqual(metadata['private_bundle_sha256'],
-                         '59d3ed41f702b5c2557571202c95f17e4b6d0955d74b9d66eadfb7b5c9c0425c')
+                         digest(ROOT / 'benchmarks/document-portal/evaluator/v1/manifest.json'))
         self.assertEqual({name: metadata['files'][name] for name in ('requests/01.txt', 'requests/02.txt', 'requests/03.txt')}, {
             'requests/01.txt': '426fefe2bdb558eb3c9fe558faa8b9e8f33dc8489c9c275f5b1d96aaa4ed93fe',
             'requests/02.txt': 'be6615ca34246d0d32b66530532f1284a13cb072e80f58e9871539cc6a514bd9',
             'requests/03.txt': 'e39ec895c09d0f412d7d6a83dd0e1837c5c34caef9d997802e30917df29b2ad5',
         })
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -129,7 +129,7 @@ class OperatorDevelopmentCLI(unittest.TestCase):
         return result
 
     def initialize(self):
-        return self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime))
+        return self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime), '--steps', '3')
 
     def store(self):
         from principiis.run_store import RunStore

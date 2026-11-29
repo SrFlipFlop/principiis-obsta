@@ -2,8 +2,7 @@
 
 These commands compose the retained checkpoint controller. They implement operator
 boundaries; engineering controls do not complete live acceptance. The current portal
-release is qualified through request 3 only; #9 remains the
-ten-step prerequisite. Existing milestone-1 snapshots
+release is qualified through request 10 (`benchmarks/document-portal/evaluator/v1/`). Existing milestone-1 snapshots
 retain their development results. No primary assessment is inferred
 from a preview, candidate-owned test, source inspection or a historical control score.
 
