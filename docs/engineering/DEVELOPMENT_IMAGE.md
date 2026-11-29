@@ -187,3 +187,49 @@ approval**; nothing below has been changed:
   (`proxy.golang.org`, `sum.golang.org`): network-limited agents will see failures, not
   silent fallbacks, but allowlist choices there are the owner's.
 - Go 1.24 is older than the current upstream line.
+
+## Node.js 22 image for the online marketplace (`node22.Dockerfile`)
+
+Request 1 of the online marketplace selects Node.js 22; the development images ship Debian's
+Node 20. `fixtures/development/node22.Dockerfile` starts from the #75 measurement candidate
+(`principiis-development:measurement-candidate`, the `./Dockerfile` build the network limits were
+measured with; local linux/arm64 ID `sha256:a20bddedbaf0b3b1ab7eb7b59429e48e2b0234707fc1d01fddc377d2fe10b41b`)
+and changes only Node: it purges Debian's `nodejs` and `npm` (apt also removes the packages that
+depend on them: `eslint`, `handlebars`, `terser`, `webpack`, `libnode*` and `node-*`/`libjs-*`
+libraries; nothing else, no autoremove) and installs the official Node.js 22.23.5 tarball into
+`/usr/local`. The Codex CLI stays the base's npm global in `/usr/local/lib/node_modules` and now
+runs on Node 22. `./Dockerfile` is unchanged.
+
+- **Integrity:** the tarball is checked against the SHA-256 in
+  `https://nodejs.org/dist/v22.23.5/SHASUMS256.txt` (checked 2026-11-29; LTS "Jod", released
+  2026-11-11): arm64 `2babb9eb…fd5e09`, x64 `cdeb8670…d240f8` (full values in the recipe).
+  Same-origin hash; the signed `SHASUMS256.txt.asc` was not verified.
+- **No new image ENV.** npm's global config (`/usr/local/etc/npmrc`) sets `nodedir=/usr/local`,
+  `update-notifier=false` and `fund=false`; the environment names equal the base's
+  (`PATH LANG GPG_KEY PYTHON_VERSION PYTHON_SHA256`), so `IMAGE_ENVIRONMENT` is untouched.
+- **Native modules under the allowlist:** prebuilt binaries usually download from GitHub, which
+  the allowlist refuses. Checked model-free with `github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`, `codeload.github.com` and `nodejs.org` resolved to
+  127.0.0.1 and only the npm registry reachable: `npm install better-sqlite3@11.10.0 express@4.21.2`
+  succeeded in about 40 s as UID 1000; `prebuild-install` failed and node-gyp compiled
+  `better_sqlite3.node` with `python3`, `make`, `g++` and the headers in `/usr/local/include/node`
+  (no header download). Node 22 also has the built-in `node:sqlite`. The allowlist is not widened.
+
+Build (BuildKit's docker driver resolves the local base tag; use the host platform):
+
+```bash
+tar -C fixtures/development -cf - node22.Dockerfile | docker build --platform linux/arm64 \
+  --build-arg BASE_IMAGE=principiis-development:measurement-candidate \
+  -f node22.Dockerfile -t po-marketplace-development:node22 -
+```
+
+Versions in the pinned image (`--network none`, UID 1000): Node v22.23.5, npm 10.9.9,
+`codex-cli 0.169.0`, Python 3.12.16, Flask 3.1.3, SQLite 3.46.1 (Python) / 3.54.1 (`node:sqlite`),
+g++ 14.2.0, GNU Make 4.4.1, Git 2.47.3, bubblewrap 0.12.0; PHP 8.4, Go 1.24 and .NET 10.0.404 from
+the base. Size about 3.3 GB. Rebuilds of this recipe give a new image ID each time, so the ID
+pinned as the online marketplace evaluator's `runtime_image`
+(`benchmarks/online-marketplace/evaluator/v1/manifest.json`) is the identity to use: a run binds
+that evaluator only when its `runtime.json` names the same ID. A rebuild needs re-pinning and a
+control re-run. Not verified here: the opt-in container suites (`PO_RUNTIME_IMAGE=...`), a live
+Codex session, and `npm install` through the real egress proxy (registry access was exercised
+directly).

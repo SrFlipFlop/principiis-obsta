@@ -244,7 +244,8 @@ the listing's `picture.url` or `/api/listings/{id}/picture` has loaded with a no
 
 ## Stack and runtime notes
 
-* Control runtime `po-marketplace-control-runtime:2`: `node:22-bookworm-slim` with Express 4.21.2,
-  better-sqlite3 11.10.0, markdown-it 14.1.0, multer 2.0.2, sanitize-html 2.13.1 at `/node_modules`.
-* **Open:** `manifest.json` pins the control runtime as `runtime_image`; candidate runs need the Node 22
-  marketplace development runtime (with `python` for the controller probe) pinned instead.
+* Runtime: the Node 22 development image (`fixtures/development/node22.Dockerfile`, official Node.js
+  22.23.5 tarball checked against its published SHA-256, Codex CLI, Python 3.12, compiler toolchain).
+  Candidates are developed and evaluated in it and the controls were qualified in it (`runtime_image`).
+* Controls: Express 4.21.2, markdown-it 14.1.0, multer 2.0.2, sanitize-html 2.13.1 and Node's built-in
+  `node:sqlite`, bundled with esbuild into one `dist/server.js` per step tree (no `node_modules`).

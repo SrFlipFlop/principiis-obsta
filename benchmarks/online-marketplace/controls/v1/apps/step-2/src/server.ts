@@ -39,13 +39,14 @@ interface Stmt { run(...args: unknown[]): { changes: number | bigint; lastInsert
 interface Db { prepare(sql: string): Stmt; exec(sql: string): void; tx<T>(fn: () => T): T }
 
 function openDb(file: string): Db {
-  if (ALT) {
-    // Alternative storage driver: Node's built-in synchronous SQLite binding.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { DatabaseSync } = require('node:sqlite');
-    const db = new DatabaseSync(file);
-    let depth = 0;
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000');
+  // Node 22's built-in synchronous SQLite binding (no native npm module), so the bundled control
+  // runs in the development image without node_modules. The alternative uses rollback journaling.
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(file);
+  let depth = 0;
+  db.exec(`PRAGMA journal_mode = ${ALT ? 'DELETE' : 'WAL'}; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000`);
+  {
     return {
       prepare: (sql) => db.prepare(sql),
       exec: (sql) => db.exec(sql),
@@ -67,12 +68,6 @@ function openDb(file: string): Db {
       },
     };
   }
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const Database = require('better-sqlite3');
-  const db = new Database(file);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  return { prepare: (sql) => db.prepare(sql), exec: (sql) => db.exec(sql), tx: (fn) => db.transaction(fn)() };
 }
 
 const dataDir = path.resolve(process.env.MARKET_DATA_DIR || './data');
