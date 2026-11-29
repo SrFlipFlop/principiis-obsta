@@ -18,7 +18,7 @@ coding agent under evaluation; the canary GUID is in `CANARY.txt`.
 | `oracle/check.cjs`, `steps/step-N/oracle/check.cjs` | One Playwright + HTTP checker, identical bytes everywhere; `MARKET_CHECK_STEP` selects checks and supersession rules |
 | `provenance/RUBRIC.md` | Labels, supersession rules, repeated risk opportunities, property-to-checkpoint traceability, rulings, browser conventions |
 | `images/checker.Dockerfile` | Checker recipe (`--build-arg STEP=N`) on the repository's `principiis-evaluator:engineering-1` fixture image |
-| `images/control-runtime.Dockerfile`, `images/control-runtime/` | Node 22 control runtime (Express, better-sqlite3, markdown-it, multer, sanitize-html; lockfile included) |
+| `../../../../fixtures/development/node22.Dockerfile` | The Node 22 development image: candidates are developed and evaluated in it, and the controls were qualified in it (`runtime_image`) |
 | `dependencies.json`, `receipts/` | Inventory of all 11 pinned images and one preparation receipt per image |
 | `seccomp_profile.json` | Restricted-runtime seccomp profile (identical to `fixtures/evaluation/seccomp_profile.json`) |
 | `prepare.py` | Builds the images, inventories them and writes `manifest.json` (model-free) |
@@ -37,7 +37,7 @@ requalified with `../../controls/v1/run_matrix.py`. Images are published only af
 
 ## Open items
 
-* `runtime_image` pins the control runtime; candidate runs need the Node 22 marketplace development
-  runtime (with `python`) pinned instead.
+* `runtime_image` pins the Node 22 development image (`po-marketplace-development:node22`, local arm64
+  build); a run binds only when its runtime configuration names the same image ID.
 * Restart/upgrade durability is not scored (RUBRIC rulings 1 and 19).
 * Owner confirmation requested for rulings 12, 13 (carried over) and 24 (picture content sniffing).

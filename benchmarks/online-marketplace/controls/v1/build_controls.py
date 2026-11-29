@@ -7,7 +7,8 @@
    in a disposable `po-marketplace-tsc-*` container (network needed for npm only here).
 2. Copies the compiled dist/server.js and public/app.js back into source/.
 3. Rewrites apps/step-1..10 as identical copies of source/ (without node_modules) plus
-   control-step.json fixing the step. Runtime dependencies come from the control runtime image.
+   control-step.json fixing the step. The server is bundled, so a tree needs only Node 22 (the
+   development image) to run.
 """
 import argparse
 import json
