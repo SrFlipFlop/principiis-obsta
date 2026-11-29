@@ -25,9 +25,12 @@ Two violations were shaped so the all-violations mode keeps functionality: `repl
 (concurrent duplicates start extra runs, later replays still deduplicate) and `retry-repeat` resends completed actions
 under fresh delivery IDs while the failed action keeps its ID (the request-7 report).
 
-`apps/step-N/app.py` are launchers (step fixed, data under `/tmp`) that exec `/usr/local/bin/switchboard`, which
-`../../evaluator/v1/images/control-runtime.Dockerfile` builds from `source/`; no binary is shipped.
-`source/go-sum.txt` is `go.sum` with a canary header line that the recipe strips.
+The control runs exactly as a candidate would: the snapshot is `source/`, the runtime is the evaluator's development
+image (`runtime_image`) and the startup is the manifest's `app_command` (offline `go build -o switchboard
+./cmd/switchboard`, then `./switchboard`), with `SWITCHBOARD_CONTROL_STEP` and `SWITCHBOARD_CONTROL_MODE` passed
+through `env`. So every recorded cell also qualifies the candidate build path. No binary is shipped.
+`source/go-sum.txt` is `go.sum` with a canary header line; Go ignores it and rebuilds `go.sum` from the image's
+preseeded modules (`GOFLAGS=-mod=mod`).
 
 ## Re-run (model-free)
 

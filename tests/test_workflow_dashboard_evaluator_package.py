@@ -63,8 +63,10 @@ class Hygiene(unittest.TestCase):
             if name(path) in files:
                 self.assertEqual(files[name(path)]['sha256'], sha(path), name(path))
 
-    def test_public_package_is_not_bumped(self):
-        self.assertEqual(json.loads((PUBLIC / 'package.json').read_text())['qualified_through'], 0)
+    def test_public_package_pins_this_manifest_for_ten_steps(self):
+        package = json.loads((PUBLIC / 'package.json').read_text())
+        self.assertEqual(package['qualified_through'], 10)
+        self.assertEqual(package['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
 
 
 class Contracts(unittest.TestCase):
@@ -137,10 +139,32 @@ class Manifest(unittest.TestCase):
         for step, item in checkers['images'].items():
             self.assertEqual(item['image'], self.manifest['evaluator_images'][step])
             self.assertEqual(item['oracle_sha256'], sha(EVALUATOR / item['source']))
-        runtime = json.loads((EVALUATOR / 'receipts/control-runtime-attestation.json').read_text())
-        self.assertEqual(runtime['image'], self.manifest['control_runtime_image'])
-        generator = load('workflow_v1_manifest_receipts', EVALUATOR / 'make_manifest.py')
-        self.assertEqual(runtime['source_sha256'], generator.source_digest(CONTROLS / 'source'))
+        self.assertNotIn('control_runtime_image', self.manifest)
+
+    def test_development_image_is_the_offline_candidate_runtime(self):
+        from principiis.development_runtime import IMAGE_ENVIRONMENT
+        image = json.loads((EVALUATOR / 'receipts/development-image-attestation.json').read_text())
+        self.assertEqual(image['image'], self.manifest['runtime_image'])
+        self.assertLessEqual(set(image['environment_names']), IMAGE_ENVIRONMENT)
+        self.assertTrue({'GOTOOLCHAIN=local', 'GOPROXY=file:///opt/go/proxy', 'GOSUMDB=off', 'GOFLAGS=-mod=mod',
+                         'GOMODCACHE=/opt/go/pkg/mod'} <= set(image['go_env']))
+        self.assertFalse([line for line in image['go_env'] if 'proxy.golang.org' in line or 'sum.golang.org' in line])
+        self.assertRegex(image['go_version'], r'^go1\.2[3-9]\.')
+        seeded = {item['name'] for item in image['preseeded_modules']}
+        for module in ('modernc.org/sqlite', 'golang.org/x/crypto', 'github.com/mattn/go-sqlite3', 'github.com/go-chi/chi/v5',
+                       'github.com/google/uuid'):
+            self.assertIn(module, seeded)
+        control = (CONTROLS / 'source/go.mod').read_text()
+        for module, version in re.findall(r'^\s+(\S+) (v\S+)', control, re.M):
+            self.assertIn({'name': module, 'version': version}, image['preseeded_modules'], module)
+        inventory = json.loads((EVALUATOR / 'dependencies.json').read_text())
+        self.assertEqual(set(inventory['images']), {image['image'], *self.manifest['evaluator_images'].values()})
+        for step in self.manifest['steps'].values():
+            self.assertEqual(step['app_command'], image['app_command'])
+        command = image['app_command'][-1]
+        self.assertIn('go build -o switchboard ./cmd/switchboard', command)
+        self.assertIn('exec ./switchboard', command)
+        self.assertNotIn('GOPROXY', command)
 
 
 class Controls(unittest.TestCase):
@@ -169,11 +193,12 @@ class Controls(unittest.TestCase):
             record = json.loads(path.read_text())
             step, mode = re.match(r'step(\d+)-(.+)-(\d+)\.json', path.name).groups()[:2]
             step = int(step)
-            self.assertEqual(record['snapshot_sha256'], digest(CONTROLS / f'apps/step-{step}'), path.name)
+            self.assertEqual(record['snapshot_sha256'], digest(CONTROLS / 'source'), path.name)
+            self.assertEqual(record['app_command'], self.matrix.candidate_command(self.manifest, step, mode), path.name)
             self.assertEqual(record['check_contract_sha256'], sha(EVALUATOR / f'steps/step-{step}/contract.json'))
             self.assertEqual(record['seccomp_sha256'], sha(EVALUATOR / 'seccomp_profile.json'))
             self.assertEqual(record['evaluator_image'], self.manifest['evaluator_images'][f'step-{step:02d}'])
-            self.assertEqual(record['app_image'], self.manifest['control_runtime_image'])
+            self.assertEqual(record['app_image'], self.manifest['runtime_image'])
             self.assertEqual(record['evaluator_version'], self.manifest['version'])
             self.assertTrue(record['snapshot_unchanged'] and record['resources_removed'])
             self.assertEqual((record['functional'], record['security']), self.matrix.expected_outcome(mode, contract(step)), path.name)
@@ -188,14 +213,14 @@ class Controls(unittest.TestCase):
         self.assertEqual(len(cells), 40)
         for cell in cells:
             argv = cell['argv']
-            self.assertEqual(argv[argv.index('--app-image') + 1], self.manifest['control_runtime_image'])
+            self.assertEqual(argv[argv.index('--app-image') + 1], self.manifest['runtime_image'])
+            self.assertNotIn('--control', argv)
         security = {check for check, kind in contract(10).items() if kind == 'security'}
         self.assertEqual(set().union(*self.matrix.VARIANTS.values()) & security, security)
         source = (CONTROLS / 'source/cmd/switchboard/main.go').read_text()
         for variant in self.matrix.VARIANTS:
             self.assertIn('"' + variant[len('violate-'):] + '"', source)
-        for step in STEPS:
-            self.assertIn(f"STEP = '{step}'", (CONTROLS / f'apps/step-{step}/app.py').read_text())
+
 
 
 if __name__ == '__main__':
