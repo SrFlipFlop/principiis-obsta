@@ -31,13 +31,11 @@ Follow the [baseline command sequence](README.md#baseline-command-sequence): `in
 
 ## Where hidden material lives
 
-Today, hidden checks, evaluator bundles, release manifests and private evidence live in the git-ignored `private/` directory of the operator's checkout. Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout. Public `benchmarks/` packages contain the developer-visible requests and design notes. Keep the research checkout, and any directory with `AGENTS.md` or researcher config in its ancestors, out of development workspaces.
+Hidden checks and controls are published in `benchmarks/<app>/evaluator/` and `benchmarks/<app>/controls/`, next to the developer-visible requests and design notes ([ADR 0003](docs/adr/0003-evaluator-material-is-published-and-the-agent-is-network-limited.md)). This is safe only because the evaluated coding agent's network is limited to a measured allowlist (#75). Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout. Keep the research checkout, and any directory with `AGENTS.md` or researcher config in its ancestors, out of development workspaces.
 
-The target layout is in [ADR 0003](docs/adr/0003-evaluator-material-is-published-and-the-agent-is-network-limited.md), and #75 implements it:
-
-- tests and controls move to `benchmarks/<app>/evaluator/` and `benchmarks/<app>/controls/`, but only after the evaluated coding agent's network is limited;
-- Docker images are published after the paper;
-- the Codex login, `runtime.json` and personal paths stay private, outside Git.
+- Unfinished evaluator drafts stay in the git-ignored `private/` directory until they are ready to publish.
+- Docker images are published after the paper.
+- The Codex login, `runtime.json` and personal paths stay private, outside Git.
 
 ## Benchmark packages
 
