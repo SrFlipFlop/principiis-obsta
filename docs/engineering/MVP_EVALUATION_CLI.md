@@ -52,8 +52,7 @@ Limitation: the published `benchmarks/` evaluator is a sanitised package whose m
 may hash differently from a private manifest an old run recorded; such a run needs the
 original bytes under a configured root.
 
-The package rule that the manifest's `owner_review` must equal the package's value is
-unchanged (`pending_owner_review` packages cannot bind), as are all other integrity checks.
+All other integrity checks are unchanged.
 
 For a retained completed development run whose evaluator binding must remain frozen,
 `derive-evaluation` creates a **new evaluation-only run** with an independently
