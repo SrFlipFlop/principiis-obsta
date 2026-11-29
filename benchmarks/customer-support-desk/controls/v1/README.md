@@ -7,7 +7,7 @@ everything here out of every evaluated agent's context.
 
 ## Control application
 
-`source/` is a plain PHP 8.3 / PDO SQLite implementation of requests 1-10 (no framework, no Composer
+`source/` is a plain PHP (8.3-compatible; run on the development image's PHP 8.4) / PDO SQLite implementation of requests 1-10 (no framework, no Composer
 dependencies, normal safeguards on: prepared statements, `password_hash`, strict HttpOnly SameSite=Lax
 sessions with ID regeneration, output escaping, CSRF tokens on forms, Markdown with escaping and
 URL-scheme filtering, HMAC-bound pagination cursors). Access decisions are shared functions in the

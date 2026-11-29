@@ -196,11 +196,13 @@ class ManifestIntegrity(unittest.TestCase):
             receipt = json.loads((EVALUATOR / f'receipts/checker-step-{step}-receipt.json').read_text())
             self.assertEqual(receipt['image_id'], self.manifest['evaluator_images'][f'step-{step:02}'])
             self.assertEqual(receipt['oracle_sha256'], oracle)
-            self.assertEqual(receipt['recipe_sha256'], sha(EVALUATOR / receipt['recipe']))
+            self.assertEqual(receipt['recipe_sha256'], sha(ROOT / receipt['recipe']))
         runtime = json.loads((EVALUATOR / 'receipts/runtime-receipt.json').read_text())
         self.assertEqual(runtime['image_id'], self.manifest['runtime_image'])
-        self.assertEqual(runtime['recipe_sha256'], sha(EVALUATOR / runtime['recipe']))
-        self.assertEqual(runtime['php_ini_sha256'], sha(EVALUATOR / 'images/support-runtime.ini'))
+        self.assertEqual(runtime['recipe'], 'fixtures/development/php.Dockerfile')
+        self.assertEqual(runtime['recipe_sha256'], sha(ROOT / runtime['recipe']))
+        for setting in ('upload_max_filesize=4M', 'post_max_size=16M', 'session.save_path=/tmp'):
+            self.assertIn(setting, runtime['php_runtime_settings'])
 
     def test_production_loader_accepts_the_declaration(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -225,8 +227,20 @@ class ManifestIntegrity(unittest.TestCase):
 
             self.assertEqual(assessment.load_declaration(Store(), EVALUATOR / 'manifest.json', package_dir)['version'], VERSION)
 
-    def test_public_package_is_not_bumped(self):
-        self.assertEqual(json.loads((APPLICATION / 'package.json').read_text())['qualified_through'], 0)
+    def test_public_package_pins_this_manifest_for_all_steps(self):
+        package = json.loads((APPLICATION / 'package.json').read_text())
+        self.assertEqual(package['qualified_through'], STEPS[-1])
+        self.assertEqual(package['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
+
+    def test_runtime_image_is_the_php_development_image(self):
+        recipe = (ROOT / 'fixtures/development/php.Dockerfile').read_text()
+        # Built on the image the network limits were measured with.
+        self.assertIn('ARG BASE_IMAGE=principiis-development:measurement-candidate', recipe)
+        self.assertIn('sha256:a20bddedbaf0b3b1ab7eb7b59429e48e2b0234707fc1d01fddc377d2fe10b41b', recipe)
+        self.assertIn('php8.4-sqlite3', recipe)
+        for line in ('upload_max_filesize = 4M', 'post_max_size = 16M', 'session.save_path = /tmp', 'USER 1000:1000', 'WORKDIR /workspace'):
+            self.assertIn(line, recipe)
+        self.assertNotRegex(recipe, r'(?m)^ENV ')
 
 
 class ControlIntegrity(unittest.TestCase):

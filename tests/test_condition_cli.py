@@ -189,7 +189,8 @@ class ConditionCLI(unittest.TestCase):
                 '--runtime-config', str(runtime), '--steps', '10',
             ], cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn('qualified', result.stderr)
+            # Unqualified packages refuse the step count; a qualified one still needs its evaluator.
+            self.assertRegex(result.stderr, 'qualified|--evaluator-manifest')
             self.assertFalse((base / 'runs/first').exists())
 
 
