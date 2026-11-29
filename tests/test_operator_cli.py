@@ -38,7 +38,7 @@ class OperatorCLI(unittest.TestCase):
         return completed
 
     def initialize(self):
-        return self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime))
+        return self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime), '--steps', '3')
 
     def test_init_freezes_real_requests_without_models_or_dummy_evaluators(self):
         initialized = self.initialize()
@@ -57,7 +57,8 @@ class OperatorCLI(unittest.TestCase):
                       self.cli('status').stdout)
         self.assertEqual(status['resources']['attempts'], [])
         self.assertEqual(status['previews'], [])
-        self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime), success=False)
+        self.cli('init', '--application', 'document-portal', '--runtime-config', str(self.runtime), '--steps', '3',
+                 success=False)
 
     def test_invalid_initial_configuration_leaves_no_run(self):
         config = json.loads(self.runtime.read_text())

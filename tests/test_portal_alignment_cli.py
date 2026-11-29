@@ -41,5 +41,5 @@ class AlignedPortalRelease(unittest.TestCase):
             self.assertIn('requirements.txt', text)
             metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
             self.assertEqual(metadata['version'], 'v3-draft1')
-            self.assertEqual(metadata['qualified_through'], 3)
+            self.assertEqual(metadata['qualified_through'], 10)
             self.assertRegex(metadata['private_bundle_sha256'], r'^[0-9a-f]{64}$')

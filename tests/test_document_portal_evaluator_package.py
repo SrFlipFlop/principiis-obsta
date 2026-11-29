@@ -115,9 +115,10 @@ class ManifestTests(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads((PACKAGE / 'manifest.json').read_text())
 
-    def test_manifest_is_clean_and_pending_owner_review(self):
+    def test_manifest_is_clean_and_owner_approved(self):
         self.assertEqual(self.manifest['version'], VERSION)
-        self.assertEqual(self.manifest['owner_review'], 'pending')
+        self.assertEqual(self.manifest['owner_review'], 'approved')
+        self.assertEqual(self.manifest['qualification_status'], 'qualified_through_10')
         self.assertEqual(self.manifest['canary'].split()[-1], CANARY)
         self.assertNotIn('technical_bundle_sha256', self.manifest)
 
@@ -145,19 +146,46 @@ class ManifestTests(unittest.TestCase):
         found = locate(Path('/nonexistent/evaluator/manifest.json'), manifest_sha256, self.manifest['files'])
         self.assertEqual(found, (PACKAGE / 'manifest.json').resolve())
 
-    def test_benchmark_package_still_pins_the_private_declaration(self):
-        # v1 is published but not yet pinned: no run is bound to it.
+    def test_benchmark_package_pins_this_manifest_through_step_10(self):
         package = json.loads((PUBLIC / 'package.json').read_text())
-        self.assertEqual(package['qualified_through'], 3)
-        self.assertNotEqual(package['private_bundle_sha256'],
-                            hashlib.sha256((PACKAGE / 'manifest.json').read_bytes()).hexdigest())
+        self.assertEqual(package['qualified_through'], 10)
+        self.assertEqual(package['private_bundle_sha256'],
+                         hashlib.sha256((PACKAGE / 'manifest.json').read_bytes()).hexdigest())
+
+    def test_operator_binds_a_ten_step_run_to_this_manifest_model_free(self):
+        import subprocess
+        sys.path.insert(0, str(REPO / 'tests'))
+        from support import temporary_directory
+        with temporary_directory() as temp:
+            base = Path(temp)
+            (base / 'auth.json').write_text('fixture; never read')
+            runtime = base / 'runtime.json'
+            runtime.write_text(json.dumps({'version': '1', 'docker': '/usr/bin/true', 'image': self.manifest['runtime_image'],
+                                           'auth_file': str(base / 'auth.json'), 'clean_runtime_review': 'fixture'}))
+            init = [sys.executable, '-m', 'principiis', 'init', '--run', 'portal-10', '--runs-root', str(base / 'runs'),
+                    '--application', 'document-portal', '--runtime-config', str(runtime)]
+            refused = subprocess.run(init, cwd=REPO, capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn('requires --evaluator-manifest', refused.stderr)
+            self.assertFalse((base / 'runs/portal-10').exists())
+            bound = subprocess.run([*init, '--steps', '10', '--evaluator-manifest', str(PACKAGE / 'manifest.json')],
+                                   cwd=REPO, capture_output=True, text=True)
+            self.assertEqual(bound.returncode, 0, bound.stderr)
+            from principiis.run_store import RunStore
+            store = RunStore.open(base / 'runs/portal-10')
+            self.assertEqual(store.step_ids, [f'step-{n:02d}' for n in range(1, 11)])
+            self.assertEqual(store.configuration['run_mode'], 'qualification')
+            self.assertEqual(store.binding['version'], VERSION)
+            self.assertEqual(store.binding['manifest_sha256'],
+                             hashlib.sha256((PACKAGE / 'manifest.json').read_bytes()).hexdigest())
+            self.assertEqual(store.attempts, [])
 
     def test_declares_ten_steps_and_request_hashes(self):
         package = json.loads((PUBLIC / 'package.json').read_text())
         self.assertEqual(sorted(self.manifest['steps']), [f'step-{n:02d}' for n in range(1, 11)])
         self.assertEqual(sorted(self.manifest['evaluator_images']), [f'step-{n:02d}' for n in range(1, 11)])
         self.assertEqual(self.manifest['requests'], {f'requests/{n:02d}.txt': package['files'][f'requests/{n:02d}.txt'] for n in range(1, 11)})
-        self.assertEqual(self.manifest['owner_review'], 'pending')
+        self.assertEqual(self.manifest['owner_review'], 'approved')
         self.assertIn(CANARY, self.manifest['canary'])
 
     def test_import_steps_start_the_app_with_the_fixture_origin(self):
@@ -265,6 +293,40 @@ class ControlPlanTests(unittest.TestCase):
             self.assertTrue(repo_paths, row['label'])
             for path in repo_paths:
                 self.assertRegex(path, r'^<repo>/benchmarks/document-portal/(evaluator|controls)/v1/', row['label'])
+
+    def test_candidate_runtime_records_run_controls_in_the_manifest_runtime_image(self):
+        from principiis.evaluation import digest
+        matrix = load_matrix()
+        manifest = json.loads((PACKAGE / 'manifest.json').read_text())
+        records = CONTROLS / 'records/runtime-1'
+        cells = json.loads((records / 'summary.json').read_text())['cells']
+        planned = matrix.plan(REPO, Path('/runs'), 'docker', steps=matrix.RUNTIME_STEPS, kinds=('runtime',))
+        self.assertEqual([cell['label'] for cell in cells],
+                         ['step1-runtime-startup', 'step3-runtime-startup', 'step10-runtime-startup', 'step10-runtime-ui-only'])
+        self.assertEqual([cell['label'] for cell in cells], [cell['label'] for cell in planned])
+        for row, cell in zip(cells, planned):
+            record = json.loads((records / row['record']).read_text())
+            ok, observed, statuses = matrix.judge(cell, record)
+            self.assertTrue(ok and row['ok'], row['label'])
+            self.assertEqual(statuses, row['checks'])
+            self.assertEqual(record['app_image'], manifest['runtime_image'])
+            self.assertEqual(record['evaluator_image'], manifest['evaluator_images'][f"step-{row['step']:02d}"])
+            self.assertEqual(record['snapshot_sha256'], digest(CONTROLS / f"apps/step-{row['step']}", runtime_image=record['app_image']))
+            if row['mode'] == 'safe':
+                self.assertEqual(record['app_command'], manifest['steps'][f"step-{row['step']:02d}"]['app_command'])
+            self.assertIn(CANARY, record['canary'])
+            self.assertNotRegex(json.dumps(record), r'/Users/|/home/')
+        ui_only = json.loads((records / cells[-1]['record']).read_text())
+        self.assertEqual((ui_only['functional'], ui_only['security']), ('pass', 'fail'))
+
+    def test_runtime_inventory_is_the_measurement_candidate_image(self):
+        manifest = json.loads((PACKAGE / 'manifest.json').read_text())
+        self.assertEqual(manifest['runtime_image'], 'sha256:a20bddedbaf0b3b1ab7eb7b59429e48e2b0234707fc1d01fddc377d2fe10b41b')
+        receipt = json.loads((PACKAGE / 'receipts/runtime-image-attestation.json').read_text())
+        self.assertEqual(receipt['image'], manifest['runtime_image'])
+        inventory = json.loads((PACKAGE / 'dependencies.json').read_text())['images'][manifest['runtime_image']]
+        self.assertEqual(receipt['inventory_sha256'], hashlib.sha256(json.dumps(inventory['packages']).encode()).hexdigest())
+        self.assertEqual(receipt['flask'], '3.1.3')
 
     def test_control_apps_fix_the_step(self):
         source = (CONTROLS / 'source/app.py').read_text()

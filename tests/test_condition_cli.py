@@ -44,7 +44,7 @@ class ConditionCLI(unittest.TestCase):
             command = [sys.executable, '-m', 'principiis', 'init', '--run', 'first',
                        '--runs-root', str(base / 'runs'), '--application', 'document-portal',
                        '--runtime-config', str(runtime), '--condition', 'baseline',
-                       '--investigation', 'final']
+                       '--investigation', 'final', '--steps', '3']
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             root = base / 'runs/first'
@@ -61,7 +61,7 @@ class ConditionCLI(unittest.TestCase):
             self.assertIn('saved development configuration changed', status.stderr)
 
     def test_init_binds_available_qualified_evaluator_and_rejects_bad_manifest(self):
-        manifest = ROOT / 'private/benchmarks/document-portal-v3/release-manifest.json'
+        manifest = ROOT / 'benchmarks/document-portal/evaluator/v1/manifest.json'
         package = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
         if not manifest.is_file() or hashlib.sha256(manifest.read_bytes()).hexdigest() != package.get('private_bundle_sha256'):
             self.skipTest('qualified local evaluator release is unavailable')
@@ -103,7 +103,7 @@ class ConditionCLI(unittest.TestCase):
             prefix = [sys.executable, '-m', 'principiis']
             common = ['--run', 'first', '--runs-root', str(base / 'runs')]
             started = subprocess.run(prefix + ['init', *common, '--application', 'document-portal',
-                                              '--runtime-config', str(runtime)], cwd=ROOT,
+                                              '--runtime-config', str(runtime), '--steps', '3'], cwd=ROOT,
                                      capture_output=True, text=True)
             self.assertEqual(started.returncode, 0, started.stderr)
             result = subprocess.run(prefix + ['evaluate', *common, '--final', '--ai-review', '--config', 'unused',
@@ -144,7 +144,7 @@ class ConditionCLI(unittest.TestCase):
             prefix = [sys.executable, '-m', 'principiis']
             common = ['--run', 'first', '--runs-root', str(base / 'runs')]
             started = subprocess.run(prefix + ['init', *common, '--application', 'document-portal',
-                                              '--runtime-config', str(runtime)], cwd=ROOT,
+                                              '--runtime-config', str(runtime), '--steps', '3'], cwd=ROOT,
                                      capture_output=True, text=True)
             self.assertEqual(started.returncode, 0, started.stderr)
             (base / 'runs/first/investigations/step-01/1').mkdir(parents=True)
@@ -167,7 +167,7 @@ class ConditionCLI(unittest.TestCase):
             result = subprocess.run([
                 sys.executable, '-m', 'principiis', 'init', '--run', 'first',
                 '--runs-root', str(base / 'runs'), '--application', 'document-portal',
-                '--runtime-config', str(runtime), '--condition', 'unknown',
+                '--runtime-config', str(runtime), '--condition', 'unknown', '--steps', '3',
             ], cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((base / 'runs/first').exists())

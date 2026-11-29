@@ -26,7 +26,7 @@ class OperatorEvaluationCLI(unittest.TestCase):
             'version': '1', 'docker': '/usr/bin/true', 'image': 'sha256:' + 'a' * 64,
             'auth_file': str(auth), 'clean_runtime_review': 'engineering fixture only',
         }))
-        self.cli('init', '--application', 'document-portal', '--runtime-config', str(runtime))
+        self.cli('init', '--application', 'document-portal', '--runtime-config', str(runtime), '--steps', '3')
 
     def cli(self, command, *arguments, success=True):
         result = subprocess.run([
