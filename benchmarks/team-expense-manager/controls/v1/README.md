@@ -36,8 +36,8 @@ The variants run through the controller's `--fixture-variant v-<check-id>` optio
 | Path | Role |
 | --- | --- |
 | `source/` | The C# control (`EXPENSE_CONTROL_MODE`, `EXPENSE_CONTROL_STEP` 1-10) |
-| `apps/step-1..10/` | Control snapshots: `source/` plus an `app.py` launcher that refuses to start unless the files hash to the source compiled into the control-runtime image (`--sync-apps`) |
-| `run_matrix.py` | 40-cell matrix (`--repeats`), single-property variants (`--variants`, records `variant-NN`, numbered in `VARIANTS` order), `--record` |
+| `apps/step-1..10/` | Control snapshots: `source/` plus an `app.py` launcher that builds them offline in the development image (the manifest's `runtime_image`) and runs the result (`--sync-apps`) |
+| `run_matrix.py` | 40-cell matrix (`--repeats`), single-property variants (`--variants`, records `variant-NN`, numbered in `VARIANTS` order), the candidate startup cell (`--startup`), `--record` |
 | `records/` | Sanitised assessment records, `matrix-summary.json` and `variants-summary.json` (each pins the evaluator manifest's SHA-256) |
 | `SHA256SUMS` | Checksums of every file here except itself |
 

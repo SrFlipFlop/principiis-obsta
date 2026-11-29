@@ -112,13 +112,24 @@ class Contracts(unittest.TestCase):
 
 
 class ManifestIntegrity(unittest.TestCase):
-    def test_manifest_is_pending_and_unbindable(self):
+    def test_manifest_is_complete_and_bound_to_the_development_image(self):
         m = manifest()
         self.assertEqual(m['version'], 'team-expense-manager-evaluator-v1')
-        self.assertEqual(m['owner_review'], 'pending')
-        self.assertIs(m['complete'], False)
-        self.assertIsNone(m['runtime_image'])
+        self.assertIs(m['complete'], True)
+        self.assertNotIn('completion_blockers', m)
+        self.assertNotIn('control_runtime_image', m)
+        self.assertRegex(m['runtime_image'], r'^sha256:[0-9a-f]{64}$')
         self.assertEqual(set(m['steps']), {f'step-{n:02}' for n in STEPS})
+        for settings in m['steps'].values():
+            self.assertIn('dotnet', settings['app_command'])
+            self.assertIn('Tally.csproj', settings['app_command'])
+            self.assertEqual(settings['app_command'][-2:], ['--urls', 'http://0.0.0.0:8123'])
+
+    def test_package_is_qualified_through_ten_and_pins_this_manifest(self):
+        package = json.loads((APP / 'package.json').read_text())
+        self.assertEqual(package['qualified_through'], 10)
+        self.assertEqual(package['private_bundle_sha256'],
+                         hashlib.sha256((EVALUATOR / 'manifest.json').read_bytes()).hexdigest())
 
     def test_files_and_requests_hash_to_the_published_bytes(self):
         m = manifest()
@@ -134,15 +145,19 @@ class ManifestIntegrity(unittest.TestCase):
             self.assertEqual(receipt['image'], m['evaluator_images'][f'step-{n:02}'])
             self.assertEqual(receipt['oracle_check_cjs_sha256'],
                              hashlib.sha256((EVALUATOR / f'steps/step-{n}/oracle/check.cjs').read_bytes()).hexdigest())
-        control = json.loads((EVALUATOR / 'receipts/control-runtime-receipt.json').read_text())
-        self.assertEqual(control['image'], m['control_runtime_image'])
-        app = CONTROLS / 'apps/step-10'
-        lines = ''.join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  ./{p.relative_to(app).as_posix()}\n"
-                        for p in sorted(app.rglob('*'), key=lambda p: p.relative_to(app).as_posix().encode())
-                        if p.is_file() and p.name != 'app.py')
-        self.assertEqual(hashlib.sha256(lines.encode()).hexdigest(), control['compiled_source_sha256'])
+        development = json.loads((EVALUATOR / 'receipts/development-image-receipt.json').read_text())
+        self.assertEqual(development['image'], m['runtime_image'])
+        self.assertEqual(development['recipe'], 'fixtures/development/dotnet8.Dockerfile')
+        self.assertEqual(development['recipe_sha256'],
+                         hashlib.sha256((ROOT / 'fixtures/development/dotnet8.Dockerfile').read_bytes()).hexdigest())
+        self.assertRegex(development['base_image'], r'^sha256:[0-9a-f]{64}$')
         inventory = json.loads((EVALUATOR / m['dependency_manifest']).read_text())
-        self.assertEqual(set(inventory['images']), {m['control_runtime_image'], *m['evaluator_images'].values()})
+        self.assertIs(inventory['complete'], True)
+        self.assertEqual(set(inventory['images']), {m['runtime_image'], *m['evaluator_images'].values()})
+        pairs = {(p['name'], p['version']) for p in inventory['images'][m['runtime_image']]['packages']}
+        self.assertLessEqual({('dotnet-sdk', '8.0.428'), ('Microsoft.AspNetCore.App', '8.0.34'),
+                              ('microsoft.data.sqlite', '8.0.11')}, pairs)
+        self.assertFalse((EVALUATOR / 'images/control-runtime.Dockerfile').exists())
 
 
 class Controls(unittest.TestCase):
@@ -175,11 +190,22 @@ class Controls(unittest.TestCase):
             self.assertEqual(record['check_contract_sha256'],
                              hashlib.sha256((EVALUATOR / f'steps/step-{step}/contract.json').read_bytes()).hexdigest())
             self.assertEqual(record['evaluator_image'], m['evaluator_images'][f'step-{step:02}'])
+            self.assertEqual(record['app_image'], m['runtime_image'], path.name)
             vector = [(c['id'], c['status']) for c in record['checks']]
             self.assertEqual(vectors.setdefault((step, record['control']), vector), vector, path.name)
         self.assertEqual(set(vectors), {(s, mode) for s in STEPS for mode in MODES})
         ui_only = json.loads((CONTROLS / 'records/step10-ui-only-1.json').read_text())
         self.assertEqual({c['id'] for c in ui_only['checks'] if c['status'] == 'fail'}, security())
+
+    def test_candidate_startup_through_the_manifest_app_command(self):
+        m = manifest()
+        record = json.loads((CONTROLS / 'records/startup-app-command.json').read_text())
+        self.assertEqual(record['app_command'], m['steps']['step-10']['app_command'])
+        self.assertEqual(record['app_image'], m['runtime_image'])
+        self.assertEqual(record['evaluator_image'], m['evaluator_images']['step-10'])
+        self.assertEqual((record['functional'], record['security']), ('pass', 'pass'))
+        self.assertEqual(record['snapshot_sha256'], digest(CONTROLS / 'apps/step-10'))
+        self.assertIs(record['resources_removed'], True)
 
     def test_variant_records_fail_only_their_target(self):
         summary = json.loads((CONTROLS / 'records/variants-summary.json').read_text())

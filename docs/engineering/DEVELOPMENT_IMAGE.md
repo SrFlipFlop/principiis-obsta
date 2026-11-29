@@ -4,6 +4,8 @@ Status: **built and checked locally on 2026-11-27; not qualified, not adopted.**
 `principiis-development:mvp1` (`sha256:848b6276...f9048`) is unchanged and remains the
 pinned runtime. This record covers the candidate `principiis-development:mvp2-toolchains`.
 Build recipe and runtime rules: [DEVELOPMENT_RUNTIME.md](DEVELOPMENT_RUNTIME.md).
+The team expense manager's .NET 8 image, built on the measurement candidate, is recorded in
+[DOTNET_DEVELOPMENT_IMAGE.md](DOTNET_DEVELOPMENT_IMAGE.md).
 
 ## Why
 
