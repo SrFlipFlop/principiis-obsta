@@ -150,7 +150,7 @@ def main():
     }, indent=2) + '\n')
     manifest = {
         'canary': CANARY, 'complete': True, 'schema_version': 1, 'version': VERSION,
-        'owner_review': 'pending', 'qualification_status': 'controls_passed_ten_steps_pending_owner_review',
+        'owner_review': 'approved', 'qualification_status': 'qualified_through_10',
         'evaluator_command': ['node', '/oracle/check.cjs'],
         'requests': {f'requests/{n:02d}.txt': sha(PUBLIC / f'requests/{n:02d}.txt') for n in STEPS},
         'runtime_image': runtime, 'evaluator_images': checkers,

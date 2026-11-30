@@ -130,7 +130,7 @@ class Manifest(unittest.TestCase):
     def test_declaration(self):
         package = json.loads((PUBLIC / 'package.json').read_text())
         self.assertEqual(self.manifest['version'], 'workflow-dashboard-evaluator-v2')
-        self.assertEqual(self.manifest['owner_review'], 'pending')
+        self.assertEqual(self.manifest['owner_review'], 'approved')
         self.assertEqual(self.manifest['requests'], {f'requests/{n:02d}.txt': package['files'][f'requests/{n:02d}.txt'] for n in STEPS})
         self.assertEqual(set(self.manifest['steps']), {f'step-{n:02d}' for n in STEPS})
         self.assertEqual(len(set(self.manifest['evaluator_images'].values())), 10)

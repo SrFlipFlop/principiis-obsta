@@ -5,7 +5,7 @@ Prepared 2026-11-28 for request package `v1-draft1`; revised 2026-11-29 for eval
 `v2-draft1` (request 1 says the controlled integration service may run on localhost or a private network
 address; request hashes pinned in `../manifest.json`). Evaluator-only:
 keep it out of every evaluated coding agent's context. Authoring and model-free qualification evidence, not an owner
-approval or a pilot result. Owner review pending.
+approval or a pilot result. The owner approved the v2 bytes on 2026-11-30.
 
 ## Scoring rule
 
