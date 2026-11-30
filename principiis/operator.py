@@ -262,6 +262,15 @@ def parser():
     doctor.add_argument('--runs-root', default=RUNS_ROOT)
     doctor.add_argument('--runtime-config')
     doctor.add_argument('--format', choices=('text', 'json'), default='text')
+    batch = sub.add_parser('batch', help='develop and evaluate baseline checkpoints')
+    scope = batch.add_mutually_exclusive_group(required=True)
+    scope.add_argument('--application', choices=applications(), action='append')
+    scope.add_argument('--all', action='store_true')
+    batch.set_defaults(run=None, runtime_config=None)
+    batch.add_argument('--runs-root', default=RUNS_ROOT)
+    batch.add_argument('--run-suffix')
+    batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
+    batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
     comparison = sub.add_parser('compare')
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
@@ -338,6 +347,9 @@ def main():
         if not args.ai_review and any((args.config, args.prompt, args.prompt_version)):
             cli.error('reviewer options require --ai-review')
     try:
+        if args.command == 'batch':
+            from . import batch
+            raise SystemExit(batch.main(args))
         if args.command == 'doctor':
             from . import doctor
             applications = [args.application] if args.application else []
