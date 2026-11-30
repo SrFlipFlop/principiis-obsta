@@ -76,7 +76,7 @@ class ConditionCLI(unittest.TestCase):
                 'auth_file': str(auth), 'clean_runtime_review': 'configuration check only',
             }))
             prefix = [sys.executable, '-m', 'principiis', 'init', '--application', 'document-portal',
-                      '--runs-root', str(base / 'runs'), '--runtime-config', str(runtime)]
+                      '--allow-draft', '--runs-root', str(base / 'runs'), '--runtime-config', str(runtime)]
             bad = subprocess.run(prefix + ['--run', 'bad', '--evaluator-manifest', str(base / 'missing.json')],
                                  cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(bad.returncode, 0)
