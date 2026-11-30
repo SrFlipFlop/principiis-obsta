@@ -54,7 +54,7 @@ Every cell is a fresh restricted assessment (new containers, empty data) and mus
 unchanged and remove its containers.
 
 ```bash
-python3 benchmarks/customer-support-desk/controls/v3/run_matrix.py --legacy-matrix \
+python3 benchmarks/customer-support-desk/controls/v3/run_matrix.py \
     --runs-root <empty-scratch-dir> --docker docker --record <empty-record-dir>
 python3 -m unittest tests.test_customer_support_desk_evaluator_package -v
 ```

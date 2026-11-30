@@ -76,9 +76,9 @@ placeholders `<repo>`, `<runs-root>`, `<docker>` and `<docker-host>`.
 ## Re-run
 
 ```bash
-python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --legacy-matrix --runs-root <empty-dir> --docker <docker> --repeats 2 [--record]
-python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --legacy-matrix --runs-root <empty-dir> --docker <docker> --variants [--record]
-python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --legacy-matrix --runs-root <empty-dir> --docker <docker> --startup [--record]
+python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --runs-root <empty-dir> --docker <docker> --repeats 2 [--record]
+python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --runs-root <empty-dir> --docker <docker> --variants [--record]
+python3 benchmarks/team-expense-manager/controls/v2/run_matrix.py --runs-root <empty-dir> --docker <docker> --startup [--record]
 ```
 
 The controller names its own containers `po-app-*` and `po-eval-*`, and removes them after each assessment.

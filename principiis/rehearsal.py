@@ -249,8 +249,3 @@ def main(args):
     print(f'Rehearsal took {elapsed:.1f}s. Evidence {report}')
     return int(any(row['problems'] for row in rows))
 
-
-def matrix_main(application):
-    parser = argparse.ArgumentParser(description=__doc__)
-    add_arguments(parser, application)
-    raise SystemExit(main(parser.parse_args()))

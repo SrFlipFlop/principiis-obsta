@@ -214,6 +214,8 @@ Rehearsal runs the same evaluation preparation, readiness, checks and cleanup
 as a candidate run. Its JSON summary includes phase timings and fails a cell
 that exceeds 70% of any phase budget.
 
-Use `--application APP --through N --mode safe` for a narrower run. Each
-application's `controls/<version>/run_matrix.py` invokes the same controller
-path. Pass `--legacy-matrix` to reproduce a historical author harness entry.
+Use `--application APP --through N --mode safe` for a narrower run.
+Rehearsal reads the released author matrices' variant expectations and runs
+them through the controller. The checked-in `controls/<version>/run_matrix.py`
+files are historical evidence covered by release hashes. Use `rehearse` when
+qualifying the candidate path on the current checkout.

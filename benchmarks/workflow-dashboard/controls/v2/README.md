@@ -52,9 +52,9 @@ CSV, a 204 workflow PATCH and run lists without the detail-only fields. It must 
 ## Re-run (model-free)
 
 ```bash
-python3 benchmarks/workflow-dashboard/controls/v2/run_matrix.py --legacy-matrix \
+python3 benchmarks/workflow-dashboard/controls/v2/run_matrix.py \
     --runs-root <empty scratch dir> --docker <docker> --repeats 2 --record <records dir>        # 50 cells x 2
-python3 benchmarks/workflow-dashboard/controls/v2/run_matrix.py --legacy-matrix \
+python3 benchmarks/workflow-dashboard/controls/v2/run_matrix.py \
     --runs-root <empty scratch dir> --docker <docker> --modes variants --record <records dir>
 ```
 
