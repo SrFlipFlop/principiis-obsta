@@ -96,9 +96,13 @@ def derive_evaluation(args):
         if source_status[key]:
             raise ValueError(f'source {stage} runtime cleanup is unresolved')
     package = benchmark.directory(source.configuration['application']) / 'package.json'
-    version = json.loads(package.read_text()).get('version')
+    published = benchmark.load(source.configuration['application'], package.parent)
+    version = published['version']
     if version != source.configuration.get('package_version'):
         raise ValueError('current package version differs from source development; use a compatible release')
+    if any(published['files'].get(step['request']) != source.configuration['frozen_files'][step['request']]
+           for step in source.sequence['steps']):
+        raise ValueError('request bytes changed since source development; a new run is needed')
     store = RunStore.derive(source, target, run_name=args.run, package_version=version, package_sha256=digest(package))
     try:
         bind(store, args.evaluator_manifest)
@@ -283,6 +287,10 @@ def parser():
     batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
     from .rehearsal import add_arguments
     add_arguments(sub.add_parser('rehearse', help='exercise the real pipeline without a model'))
+    triage = sub.add_parser('triage', help='inspect non-passing evaluator checks')
+    triage.add_argument('--run', required=True)
+    triage.add_argument('--runs-root', default=RUNS_ROOT)
+    triage.add_argument('--step')
     comparison = sub.add_parser('compare')
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
@@ -359,6 +367,9 @@ def main():
         if not args.ai_review and any((args.config, args.prompt, args.prompt_version)):
             cli.error('reviewer options require --ai-review')
     try:
+        if args.command == 'triage':
+            from . import triage
+            return triage.main(args)
         if args.command == 'rehearse':
             from . import rehearsal
             raise SystemExit(rehearsal.main(args))

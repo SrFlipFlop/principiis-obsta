@@ -227,3 +227,17 @@ took 253.6 seconds. The five development smokes passed. Eight control cells
 passed. Both Workflow Dashboard cells stopped in preparation because the
 pinned Go cache's `trim.txt` was unwritable. The full run is gated on resolving
 that evaluator startup problem.
+
+## Triage evaluator suspects
+
+Run `principiis triage --run RUN [--step N]` and mark each table row
+`candidate-fault`, `evaluator-assumption`, or `unclear`. The table links the
+check definition and the first frozen request whose evaluation contract
+includes it. It prints assertion text sourced from the evaluator and omits
+runtime values that may contain candidate data.
+
+Fix an evaluator assumption in a new evaluator version. Keep the request
+package version and request bytes intact, update the evaluator manifest pin,
+then run `derive-evaluation --source-run RUN --run CORRECTED --evaluator-manifest MANIFEST`.
+Evaluate the imported snapshots in the corrected run. Changing any frozen
+request requires new development evidence.
