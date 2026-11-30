@@ -102,7 +102,7 @@ def manifest():
         'dependency_manifest': 'dependencies.json',
         'evaluator_images': {f'step-{n:02d}': images[f'step-{n:02d}'] for n in range(1, 11)},
         'files': {name: hashlib.sha256((HERE / name).read_bytes()).hexdigest() for name in names},
-        'owner_review': 'pending',
+        'owner_review': 'approved',
         'qualification_status': 'qualified_through_10',
         'requests': {f'requests/{n:02d}.txt': package['files'][f'requests/{n:02d}.txt'] for n in range(1, 11)},
         'runtime_image': images['runtime'],

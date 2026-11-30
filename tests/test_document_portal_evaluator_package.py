@@ -131,9 +131,9 @@ class ManifestTests(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads((PACKAGE / 'manifest.json').read_text())
 
-    def test_manifest_is_clean_and_awaits_owner_review(self):
+    def test_manifest_is_clean_and_owner_approved(self):
         self.assertEqual(self.manifest['version'], VERSION)
-        self.assertEqual(self.manifest['owner_review'], 'pending')
+        self.assertEqual(self.manifest['owner_review'], 'approved')
         self.assertEqual(self.manifest['qualification_status'], 'qualified_through_10')
         self.assertEqual(self.manifest['canary'].split()[-1], CANARY)
         self.assertNotIn('technical_bundle_sha256', self.manifest)

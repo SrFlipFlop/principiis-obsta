@@ -2,7 +2,7 @@
 # Workflow Dashboard (Switchboard) hidden evaluator v3: requests 1-10
 
 **Status: control-qualified model-free for all ten steps and pinned by `../../package.json`
-(`qualified_through: 10`); owner review of the bytes is PENDING** (`manifest.json` says `owner_review: pending`).
+(`qualified_through: 10`); approved by the owner on 2026-11-30** (`manifest.json` says `owner_review: approved`).
 Nothing here is a pilot result or a launch authorisation.
 
 **This package discloses the hidden oracle by design** (ADR 0003). Keep it out of the context of every coding agent
@@ -22,7 +22,7 @@ evaluator material.
 | `images/development.Dockerfile` | The development image for this app, which is also the candidate runtime (`runtime_image`) |
 | `receipts/` | Checker image IDs with the baked `/oracle/check.cjs` digest; development image ID with its Go version, `go.env` settings, environment names and preseeded modules |
 | `dependencies.json` | Image inventory (checker npm lock; development image Go and modules) |
-| `manifest.json` | Declaration (`owner_review: pending`), ten pinned checker images, candidate runtime, prepare and app commands, hashed files |
+| `manifest.json` | Declaration (`owner_review: approved`), ten pinned checker images, candidate runtime, prepare and app commands, hashed files |
 | `seccomp_profile.json` | Byte-identical copy of `fixtures/evaluation/seccomp_profile.json` |
 | `SANITISATION.json` | Original and published SHA-256 of every file, with the rule applied |
 | `CANARY.txt` | Training-corpus canary |

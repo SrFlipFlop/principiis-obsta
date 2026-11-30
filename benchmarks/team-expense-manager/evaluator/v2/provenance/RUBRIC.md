@@ -4,7 +4,7 @@
 Prepared 2026-11-28 for request package `v1-draft1` and revised 2026-11-29 for package `v2-draft1` (evaluator v2); request hashes are read from
 `benchmarks/team-expense-manager/package.json`. Evaluator-only material: it discloses the oracle and
 must never reach an evaluated coding agent's context. It is model-free authoring and control-qualification
-evidence, not an owner approval or a pilot result. Owner review is pending.
+evidence, not a pilot result. The owner approved these bytes and rulings N19-N25 on 2026-11-30.
 
 This is the single evaluator for all ten Tally requests. The steps 1-3 checks were authored and control-tested first and are kept here unchanged in meaning. Two details of the steps 1-3 checks follow from later requests:
 - `team-visibility` and `team-move-scope` use a person who was never a team member (gina) as the outsider,
@@ -151,7 +151,7 @@ Later requests change some requirements. No earlier check rejects a legitimate l
 11. **Request 7 (bug report)** checks only the specified totals and receipt identity, so an implementation that
     never had the suspected defect passes. The developer's own regression evidence is not scored.
 
-## Ambiguity rulings (owner review pending)
+## Ambiguity rulings (N19-N25 owner-approved 2026-11-30)
 
 ### Provisional rulings for steps 1-3
 

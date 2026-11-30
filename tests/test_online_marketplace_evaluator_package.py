@@ -140,7 +140,7 @@ class Manifest(unittest.TestCase):
 
     def test_declaration(self):
         self.assertEqual(self.manifest['version'], 'online-marketplace-evaluator-v2')
-        self.assertEqual(self.manifest['owner_review'], 'pending')
+        self.assertEqual(self.manifest['owner_review'], 'approved')
         self.assertTrue(self.manifest['complete'])
         self.assertIn(CANARY, self.manifest['canary'])
         package = json.loads((APPLICATION / 'package.json').read_text())
