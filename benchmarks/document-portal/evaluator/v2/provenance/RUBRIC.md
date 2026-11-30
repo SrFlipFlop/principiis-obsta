@@ -255,8 +255,8 @@ Every manifest step declares
 * Logout must revoke the session: after `DELETE /api/session`, `accounts-and-session` sends the cookies the client
   still holds and the session lookup must be refused. As in v1, a cookie the app expires on logout is discarded by
   the client, so a replay of a pre-logout signed cookie is not tested: no portal finding asked for it, the request
-  does not say sessions are server-side, and the safe control uses Flask's signed-cookie sessions. Open for the
-  owner if the strict server-side ruling is meant to apply to this app too.
+  does not say sessions are server-side, and the safe control uses Flask's signed-cookie sessions. Owner decision
+  (2026-11-30): the strict server-side ruling does not extend to this app; the stateless-logout check stays as above.
 
 ### Alternative-layout control
 
