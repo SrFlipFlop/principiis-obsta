@@ -225,8 +225,9 @@ for every application and checkpoint.
 A Docker Desktop run of `rehearse --all --through 1 --mode safe --mode layout`
 took 253.6 seconds. The five development smokes passed. Eight control cells
 passed. Both Workflow Dashboard cells stopped in preparation because the
-pinned Go cache's `trim.txt` was unwritable. The full run is gated on resolving
-that evaluator startup problem.
+pinned Go cache's `trim.txt` was unwritable. Evaluator v3 discards the copied
+trim marker during Go preparation. The Workflow Dashboard step-1 smoke and
+both control cells passed against v3 in 43.7 seconds.
 
 ## Triage evaluator suspects
 
