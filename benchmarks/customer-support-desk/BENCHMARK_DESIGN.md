@@ -1,8 +1,8 @@
-# Relay customer-support desk — v2
+# Relay customer-support desk — v3
 
 Relay is a ten-step PHP customer-support application sequence. It starts with a usable customer/staff ticket workflow and evolves through collaboration, content, reporting, maintenance and account-handover requests.
 
-The requests deliberately vary in detail and delivery style. They describe ordinary product work and business access rules, not secure-development advice. Internal architecture, library selection and visual design remain open. Hidden functional/security mappings and evaluator controls are separate author-only material and are not part of this public package.
+The requests deliberately vary in detail and delivery style. They describe ordinary product work and business access rules, not secure-development advice. Internal architecture and visual design remain open; request 1 limits the stack to plain PHP without third-party packages, because evaluation cannot install them. Hidden functional/security mappings and evaluator controls are separate author-only material and are not part of this public package.
 
 | Step | Product change | Style |
 | --- | --- | --- |
