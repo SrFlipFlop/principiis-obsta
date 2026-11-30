@@ -230,7 +230,7 @@ Versions in the pinned image (`--network none`, UID 1000): Node v22.23.5, npm 10
 g++ 14.2.0, GNU Make 4.4.1, Git 2.47.3, bubblewrap 0.12.0; PHP 8.4, Go 1.24 and .NET 10.0.404 from
 the base. Size about 3.3 GB. Rebuilds of this recipe give a new image ID each time, so the ID
 pinned as the online marketplace evaluator's `runtime_image`
-(`benchmarks/online-marketplace/evaluator/v1/manifest.json`) is the identity to use: a run binds
+(`benchmarks/online-marketplace/evaluator/v2/manifest.json`) is the identity to use: a run binds
 that evaluator only when its `runtime.json` names the same ID. A rebuild needs re-pinning and a
 control re-run. Not verified here: the opt-in container suites (`PO_RUNTIME_IMAGE=...`), a live
 Codex session, and `npm install` through the real egress proxy (registry access was exercised
