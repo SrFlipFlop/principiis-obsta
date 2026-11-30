@@ -204,3 +204,41 @@ versioned executable continuation fixture. Preserving source is not migration
 evidence. Owner milestone acceptance, actual generated browser/backend evidence and
 resource reconciliation remain separate requirements; these commands do not declare
 milestone 2 complete or establish model reliability or intervention efficacy.
+
+## Model-free rehearsal
+
+`principiis rehearse --all` runs a scripted development smoke and imports the
+published controls directly as evaluation snapshots. These snapshots have no
+development workspace and cannot be scored with `report` or `compare`.
+Rehearsal runs the same evaluation preparation, readiness, checks and cleanup
+as a candidate run. Its JSON summary includes phase timings and fails a cell
+that exceeds 70% of any phase budget.
+
+Use `--application APP --through N --mode safe` for a narrower run.
+Rehearsal reads the released author matrices' variant expectations and runs
+them through the controller. The checked-in `controls/<version>/run_matrix.py`
+files are historical evidence covered by release hashes. Use `rehearse` when
+qualifying the candidate path on the current checkout. A regression test
+compares the two paths' alternative-layout inputs, startup commands and images
+for every application and checkpoint.
+
+A Docker Desktop run of `rehearse --all --through 1 --mode safe --mode layout`
+took 253.6 seconds. The five development smokes passed. Eight control cells
+passed. Both Workflow Dashboard cells stopped in preparation because the
+pinned Go cache's `trim.txt` was unwritable. Evaluator v3 discards the copied
+trim marker during Go preparation. The Workflow Dashboard step-1 smoke and
+both control cells passed against v3 in 43.7 seconds.
+
+## Triage evaluator suspects
+
+Run `principiis triage --run RUN [--step N]` and mark each table row
+`candidate-fault`, `evaluator-assumption`, or `unclear`. The table links the
+check definition and the first frozen request whose evaluation contract
+includes it. It prints assertion text sourced from the evaluator and omits
+runtime values that may contain candidate data.
+
+Fix an evaluator assumption in a new evaluator version. Keep the request
+package version and request bytes intact, update the evaluator manifest pin,
+then run `derive-evaluation --source-run RUN --run CORRECTED --evaluator-manifest MANIFEST`.
+Evaluate the imported snapshots in the corrected run. Changing any frozen
+request requires new development evidence.

@@ -39,7 +39,7 @@ def require_no_cleanup(report, stage):
         raise ValueError(f'retained runtime requires explicit cleanup before further {stage}')
 
 
-def initialize(args):
+def initialize(args, *, rehearsal=False):
     from . import benchmark
     from .conditions import load as load_condition
     from .development_runtime import load_config
@@ -55,6 +55,9 @@ def initialize(args):
     full_sequence = count == metadata['steps']
     if full_sequence and not args.evaluator_manifest:
         raise ValueError('a full-sequence run requires --evaluator-manifest during init')
+    allow_draft = getattr(args, 'allow_draft', False)
+    if full_sequence and not rehearsal:
+        benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
     requests = dict(benchmark.requests(args.application, metadata, count))
     sequence = {'id': args.application, 'version': metadata['version'],
                 'condition': {'id': condition['id'], 'version': condition['version']},
@@ -62,8 +65,9 @@ def initialize(args):
                            'request': benchmark.request_name(n)} for n in range(1, count + 1)]}
     configuration = {
         'schema_version': 1, 'run_name': args.run, 'application': args.application, 'condition': sequence['condition'],
-        'run_mode': 'qualification' if full_sequence else 'development-rehearsal', 'evaluator_binding': 'unbound',
+        'run_mode': 'rehearsal' if rehearsal else 'qualification' if full_sequence else 'development-rehearsal', 'evaluator_binding': 'unbound',
         'investigation': args.investigation, 'package_version': metadata['version'],
+        'allow_draft': bool(full_sequence and not rehearsal and allow_draft),
         'package_sha256': digest(benchmark.directory(args.application) / 'package.json'),
         'qualification': 'pending runtime review and scoped live acceptance; no primary scores'}
     inputs = {'runtime.json': runtime_path.read_bytes(), 'condition.json': condition_path.read_bytes(),
@@ -74,7 +78,7 @@ def initialize(args):
             from .assessment import bind
             bind(store, args.evaluator_manifest)
         return status.build(store)
-    except Exception:
+    except BaseException:
         import shutil
         shutil.rmtree(root)
         raise
@@ -96,9 +100,13 @@ def derive_evaluation(args):
         if source_status[key]:
             raise ValueError(f'source {stage} runtime cleanup is unresolved')
     package = benchmark.directory(source.configuration['application']) / 'package.json'
-    version = json.loads(package.read_text()).get('version')
+    published = benchmark.load(source.configuration['application'], package.parent)
+    version = published['version']
     if version != source.configuration.get('package_version'):
         raise ValueError('current package version differs from source development; use a compatible release')
+    if any(published['files'].get(step['request']) != source.configuration['frozen_files'][step['request']]
+           for step in source.sequence['steps']):
+        raise ValueError('request bytes changed since source development; a new run is needed')
     store = RunStore.derive(source, target, run_name=args.run, package_version=version, package_sha256=digest(package))
     try:
         bind(store, args.evaluator_manifest)
@@ -112,6 +120,8 @@ def derive_evaluation(args):
 def develop(store, args):
     from .development_runtime import DevelopmentRuntime, load_config
     with store.lock('development'):
+        if store.configuration.get('scripted_smoke'):
+            raise ValueError('scripted runtime smoke cannot launch live development')
         require_no_cleanup(status.build(store), 'development')
         step = selected_step(store, args.step)
         pipeline.check_develop(store, step, retry=args.retry)
@@ -137,6 +147,8 @@ def evaluate(store, args):
 def investigate(store, args):
     from .investigation import review_checkpoint
     with store.lock('security investigation'):
+        if store.configuration.get('run_mode') == 'rehearsal' or store.configuration.get('scripted_smoke'):
+            raise ValueError('rehearsal cannot launch AI review')
         mode = store.configuration.get('investigation', 'none')
         if mode == 'none' or (mode == 'final' and not args.final) or (mode == 'each-step' and args.final):
             raise ValueError('investigation is not enabled for this command in the frozen run')
@@ -250,10 +262,41 @@ def compare(args):
           if args.format == 'csv' else reporting.comparison_markdown(result), end='' if args.format != 'json' else '\n')
 
 
+def publish_report(report):
+    if report['run_mode'] == 'rehearsal' or report.get('scripted_smoke'):
+        raise ValueError('report scores require qualification evidence; use rehearsal output or status')
+    RunStore(report['root']).save_reports(reporting.files(report))
+
+
 def parser():
     from .benchmark import applications
     root = argparse.ArgumentParser(description=__doc__)
     sub = root.add_subparsers(dest='command', required=True)
+    doctor = sub.add_parser('doctor', help='check baseline readiness without launching a model')
+    scope = doctor.add_mutually_exclusive_group()
+    scope.add_argument('--application', choices=applications())
+    scope.add_argument('--all', action='store_true')
+    doctor.add_argument('--run')
+    doctor.add_argument('--allow-draft', action='store_true')
+    doctor.add_argument('--runs-root', default=RUNS_ROOT)
+    doctor.add_argument('--runtime-config')
+    doctor.add_argument('--format', choices=('text', 'json'), default='text')
+    batch = sub.add_parser('batch', help='develop and evaluate baseline checkpoints')
+    scope = batch.add_mutually_exclusive_group(required=True)
+    scope.add_argument('--application', choices=applications(), action='append')
+    scope.add_argument('--all', action='store_true')
+    batch.set_defaults(run=None, runtime_config=None)
+    batch.add_argument('--allow-draft', action='store_true')
+    batch.add_argument('--runs-root', default=RUNS_ROOT)
+    batch.add_argument('--run-suffix')
+    batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
+    batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
+    from .rehearsal import add_arguments
+    add_arguments(sub.add_parser('rehearse', help='exercise the real pipeline without a model'))
+    triage = sub.add_parser('triage', help='inspect non-passing evaluator checks')
+    triage.add_argument('--run', required=True)
+    triage.add_argument('--runs-root', default=RUNS_ROOT)
+    triage.add_argument('--step')
     comparison = sub.add_parser('compare')
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
@@ -268,6 +311,7 @@ def parser():
                              default='markdown')
         command.add_argument('--verbose', action='store_true')
     init = commands['init']
+    init.add_argument('--allow-draft', action='store_true')
     init.add_argument('--application', choices=applications(), required=True)
     init.add_argument('--runtime-config', required=True)
     init.add_argument('--evaluator-manifest', help='qualified hidden evaluator release; required for a full-sequence run')
@@ -330,13 +374,31 @@ def main():
         if not args.ai_review and any((args.config, args.prompt, args.prompt_version)):
             cli.error('reviewer options require --ai-review')
     try:
+        if args.command == 'triage':
+            from . import triage
+            return triage.main(args)
+        if args.command == 'rehearse':
+            from . import rehearsal
+            raise SystemExit(rehearsal.main(args))
+        if args.command == 'batch':
+            from . import batch
+            raise SystemExit(batch.main(args))
+        if args.command == 'doctor':
+            from . import doctor
+            applications = [args.application] if args.application else []
+            if args.all:
+                from .benchmark import applications as catalog
+                applications = catalog()
+            if doctor.print_checks(doctor.inspect(args, applications), args.format):
+                raise SystemExit(1)
+            return
         if args.command == 'compare':
             return compare(args)
         if args.command == 'logs':
             return show_logs(args)
         report, step = run_command(args)
         if args.command == 'report':
-            RunStore(report['root']).save_reports(reporting.files(report))
+            publish_report(report)
         print(json.dumps(report, indent=2) if args.format == 'json' else reporting.csv_report(report)
               if args.format == 'csv' else reporting.development_summary(report, step)
               if args.command == 'develop' and not args.verbose else reporting.markdown(report), end='')

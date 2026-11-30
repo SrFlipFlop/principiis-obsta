@@ -170,3 +170,27 @@ records actual requests 2–3, restricted generated-portal browser previews, a s
 identified real interruption/explicit retry and reconciled per-run exports. The owner
 walkthrough and acceptance are recorded there. Hidden evaluation remains
 unbound; these development observations do not supply primary scores.
+
+## Baseline preflight
+
+Run `principiis doctor --all` before allocating a baseline run. By default it
+uses `~/.principiis-measure/runtime-<app>.json` for each application. Use
+`--application APP --runtime-config FILE` for a different config and
+`--run RUN` to check the frozen configuration and pending operations of an
+existing run. `--format json` returns the same checks in machine-readable form.
+
+Load missing pinned images from the operator's offline archives. Rebuilding a
+checker can produce a different image ID even with the same recipe. The
+evaluator pin requires the exact ID, so the preflight checks for that ID.
+
+Run `caffeinate principiis batch --all` on macOS to develop and evaluate each
+checkpoint in controller order. Use repeated `--application APP` to select
+specific applications. The run name includes the evaluator version. Use
+`--run-suffix S` to start a separate run and repeat the same command to resume
+it. Batch tries development at most twice per checkpoint by default and stops
+before AI review. Retained cleanup is attempted before work resumes. Batch
+writes a summary to `batch-<timestamp>.json` in the runs root.
+
+Qualification requires frozen requests. `doctor`, `batch` and full-sequence
+`init` accept `--allow-draft` for an explicit exception. New qualification runs
+record the flag. See the [freeze policy and owner checklist](../adr/0005-freeze-baseline-request-packages.md).

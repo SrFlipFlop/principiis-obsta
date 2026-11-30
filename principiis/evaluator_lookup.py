@@ -16,7 +16,7 @@ def _sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _matches(directory, name, manifest_sha256, files):
+def matches(directory, name, manifest_sha256, files):
     """True only if the manifest and every recorded dependency hash match exactly."""
     try:
         manifest = directory / name
@@ -59,7 +59,7 @@ def locate(recorded_manifest, manifest_sha256, files, *, extra_roots=()):
             directory = directory.resolve()
         except OSError:
             continue
-        if _matches(directory, recorded.name, manifest_sha256, files):
+        if matches(directory, recorded.name, manifest_sha256, files):
             return directory / recorded.name
     raise ValueError('retained evaluator not found by SHA-256 (searched the recorded path, '
                      'benchmarks/*/evaluator/*/ and --evaluator-root / ' + ENVIRONMENT

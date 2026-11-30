@@ -105,6 +105,21 @@ class DerivedRunCLI(unittest.TestCase):
         self.assertIn('package version differs',rejected.stderr)
         self.assertFalse((fixture.base/'corrected').exists())
 
+    def test_changed_request_bytes_are_refused_even_with_the_same_version(self):
+        from principiis.jsonio import digest
+        fixture = self.fixture
+        package = fixture.package / 'package.json'
+        metadata = json.loads(package.read_text())
+        name = next(name for name in metadata['files'] if name.startswith('requests/'))
+        path = fixture.package / name
+        path.write_text(path.read_text() + '\nAmended request.\n')
+        metadata['files'][name] = digest(path)
+        package.write_text(json.dumps(metadata))
+        rejected = self.cli('derive-evaluation', 'corrected', '--source-run', 'run',
+                            '--evaluator-manifest', str(fixture.path), success=False)
+        self.assertIn('request bytes changed', rejected.stderr)
+        self.assertFalse((fixture.base / 'corrected').exists())
+
     def test_new_source_binding_invalidates_initially_unbound_lineage(self):
         fixture = self.fixture
         remove_evaluator_binding(fixture.root)

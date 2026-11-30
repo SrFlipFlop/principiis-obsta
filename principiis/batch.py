@@ -1,0 +1,132 @@
+"""Advance baseline runs using the controller's next action."""
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import json
+import signal
+
+from . import benchmark, doctor, operator, status
+from .jsonio import write_json
+from .run_store import RunStore, run_directory
+
+CLEANUP_ACTIONS = ('cleanup', 'cleanup-evaluation')
+REVIEW_ACTIONS = ('evaluate --ai-review', 'evaluate --final --ai-review')
+
+
+def step_args(args, action, step):
+    return argparse.Namespace(**{**vars(args), 'command': 'develop' if action == 'retry' else action,
+                                 'step': step, 'retry': action == 'retry', 'rerun': False,
+                                 'ai_review': False, 'final': False, 'evaluator_root': [], 'verbose': False})
+
+
+def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
+    def load():
+        return status.build(operator.open_run(args))
+
+    def signature(report):
+        return (report['next_action']['action'], report['next_action']['step'],
+                tuple((item['attempts'], bool(item['primary_assessment'])) for item in report['checkpoints']),
+                tuple(entry['allocation'] for entry in report['runtime_cleanup_required']),
+                tuple(entry['checkpoint'] for entry in report['evaluation_cleanup_required']))
+
+    previous = None
+    try:
+        while True:
+            report = load()
+            if interrupted():
+                raise KeyboardInterrupt
+            next_action = report['next_action']
+            action, step = next_action['action'], next_action['step']
+            current = signature(report)
+            if current == previous:
+                return {'status': 'blocked', 'reason': f'no progress at {action} {step}'}
+            previous = current
+            if action == 'development-complete' or (action in REVIEW_ACTIONS and
+                    args.stop_before == 'ai-review' and all(c['primary_assessment'] for c in report['checkpoints'])):
+                return {'status': 'complete', 'assessments': dict(Counter(
+                    c['primary_assessment']['outcome'] for c in report['checkpoints'] if c['primary_assessment']))}
+            if action == 'retry':
+                checkpoint = next(c for c in report['checkpoints'] if c['id'] == step)
+                if checkpoint['attempts'] >= args.max_dev_attempts or checkpoint['failure_reason'] == 'codex_authentication':
+                    return {'status': 'blocked', 'reason': f'{step}: {next_action["explanation"]}'
+                            if checkpoint['failure_reason'] else f'{step}: batch development attempt limit reached'}
+            if action not in ('develop', 'retry', 'evaluate', *CLEANUP_ACTIONS):
+                return {'status': 'blocked', 'reason': f'{action}: {next_action["explanation"]}'}
+            execute(step_args(args, action, step))
+    except KeyboardInterrupt:
+        reason = 'interrupted; rerun batch to resume'
+        try:
+            action = load()['next_action']
+            if action['action'] in CLEANUP_ACTIONS:
+                execute(step_args(args, action['action'], action['step']))
+        except (OSError, ValueError, KeyboardInterrupt) as error:
+            reason += f'; cleanup pending ({error})'
+        return {'status': 'interrupted', 'reason': reason}
+
+
+def run_application(args, application, root, preflight, *, interrupted=lambda: False):
+    args = argparse.Namespace(**{**vars(args), 'run': root.name})
+    if root.exists():
+        store = RunStore.open(root, run_name=root.name)
+        if (store.configuration['run_mode'] != 'qualification' or store.configuration.get('scripted_smoke')
+                or store.configuration['application'] != application):
+            return {'status': 'blocked', 'reason': 'batch requires a qualification run for the selected application'}
+        checks = doctor.inspect(args, [application], run=store)
+    else:
+        checks = preflight
+    failed = [check['detail'] for check in checks
+              if check['status'] != 'PASS' and check['check'] != 'run-cleanup']
+    if failed:
+        return {'status': 'blocked', 'reason': '; '.join(failed)}
+    if not root.exists():
+        _, manifest, _ = doctor.release(application)
+        operator.initialize(argparse.Namespace(**{**vars(args), 'application': application,
+                            'runtime_config': doctor.runtime_path(args, application), 'condition': 'baseline',
+                            'steps': None, 'investigation': 'final', 'evaluator_manifest': manifest}))
+    return advance(args, interrupted=interrupted)
+
+
+def main(args):
+    interrupted = False
+
+    def stop(signum, frame):
+        nonlocal interrupted
+        if not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt
+
+    old_handlers = {sig: signal.signal(sig, stop) for sig in (signal.SIGINT, signal.SIGTERM)}
+    applications = list(dict.fromkeys(args.application or benchmark.applications()))
+    document = {'started_at': datetime.now(timezone.utc).isoformat(), 'applications': []}
+    try:
+        preflight = doctor.inspect(args, applications)
+        doctor.print_checks(preflight, 'text')
+        for application in applications:
+            name = None
+            try:
+                _, _, manifest = doctor.release(application)
+                name = f'{application}-baseline-{manifest["version"]}'
+                if args.run_suffix:
+                    name += '-' + args.run_suffix
+                root = run_directory(args.runs_root, name)
+                selected = [check for check in preflight if check['application'] in (None, application)]
+                result = run_application(args, application, root, selected, interrupted=lambda: interrupted)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                result = {'status': 'blocked', 'reason': str(error)}
+            document['applications'].append(dict(result, application=application, run=name))
+            if interrupted or result['status'] == 'interrupted':
+                break
+    except KeyboardInterrupt:
+        interrupted = True
+    finally:
+        for sig, handler in old_handlers.items():
+            signal.signal(sig, handler)
+    document['interrupted'] = interrupted
+    timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    report = run_directory(args.runs_root, f'batch-{timestamp}.json')
+    report.parent.mkdir(parents=True, exist_ok=True)
+    write_json(report, document)
+    for row in document['applications']:
+        print(f"{row['application']} {row['status']} {row.get('reason', json.dumps(row.get('assessments')))}")
+    print(f'Batch report {report}')
+    return 130 if interrupted else int(any(row['status'] != 'complete' for row in document['applications']))

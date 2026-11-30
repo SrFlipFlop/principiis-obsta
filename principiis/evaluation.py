@@ -330,7 +330,11 @@ print(json.dumps(dict(uid=os.getuid(), status=pathlib.Path('/proc/self/status').
 
         if app_command:
             wait_until_ready(app_name)
-        run(['run', '--name', evaluator_name, '--network', 'container:' + app_name, *common, '--mount', f'type=bind,src={output},dst=/evidence', '--security-opt', 'seccomp=' + str(args.seccomp.resolve()), args.evaluator_image, *evaluator_command], timeout=args.check_timeout)
+        checks_started = time.monotonic()
+        try:
+            run(['run', '--name', evaluator_name, '--network', 'container:' + app_name, *common, '--mount', f'type=bind,src={output},dst=/evidence', '--security-opt', 'seccomp=' + str(args.seccomp.resolve()), args.evaluator_image, *evaluator_command], timeout=args.check_timeout)
+        finally:
+            record['checks_elapsed_seconds'] = time.monotonic() - checks_started
         run(['inspect', evaluator_name])
         checks = json.loads((output / 'checks.json').read_text())
         if len(checks['checks']) != len(required) or {c['id'] for c in checks['checks']} != set(required) or any(c['status'] not in ('pass', 'fail', 'unassessable') or c['kind'] != required[c['id']] for c in checks['checks']):

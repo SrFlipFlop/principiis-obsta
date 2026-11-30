@@ -22,3 +22,5 @@ Read [`PROJECT.md`](PROJECT.md) before working.
 - Issue tracker: GitHub Issues in `SrFlipFlop/principiis-obsta`; see `docs/agents/issue-tracker.md`.
 - Triage labels: the five standard triage roles; see `docs/agents/triage-labels.md`.
 - Domain docs: `GLOSSARY.md` and `docs/adr/`; see `docs/agents/domain.md`.
+
+Every operational failure found in a live run gets a doctor check or a regression test in the PR that fixes it. No failure class may reach a live run twice.

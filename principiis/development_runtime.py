@@ -262,7 +262,7 @@ def host_settings(config):
     return settings
 
 
-def load_config(path):
+def read_config(path):
     config = json.loads(Path(path).read_text())
     keys = {'version', 'docker', 'image', 'auth_file', 'clean_runtime_review'}
     if (not isinstance(config, dict) or not keys <= set(config) or set(config) - keys - set(HOST_SETTINGS)
@@ -273,6 +273,11 @@ def load_config(path):
         raise ValueError('development image must be pinned by a full local sha256 image ID')
     if not isinstance(config['clean_runtime_review'], str) or not config['clean_runtime_review'].strip():
         raise ValueError('a clean runtime review record is required')
+    return config
+
+
+def load_config(path):
+    config = read_config(path)
     config.update(host_settings(config))
     config['docker'] = DockerCLI(local_path(config['docker'], 'docker', executable=True), config['docker_socket'])
     config['auth_file'] = local_path(config['auth_file'], 'auth_file')
@@ -494,7 +499,7 @@ def cleanup_runtime(allocation_path, config_path, output):
 
 
 class DevelopmentRuntime:
-    def __init__(self, config_path, output, source, *, egress='allowlist'):
+    def __init__(self, config_path, output, source, *, egress='allowlist', scripted_smoke=False):
         if egress not in EGRESS_MODES:
             raise ValueError(f'egress mode must be one of {EGRESS_MODES}')
         self.egress = egress
@@ -505,6 +510,11 @@ class DevelopmentRuntime:
                           else {'domains': [], 'model_domains': load_allowlist()['model_domains']})
         self.config = load_config(config_path)
         c = self.config
+        self.scripted_smoke = scripted_smoke
+        if scripted_smoke:
+            if egress != 'allowlist':
+                raise ValueError('scripted smoke requires enforced egress')
+            c['workspace_mount'] = 'volume'
         output, source = Path(output).resolve(), Path(source).resolve()
         if any(v in str(output) for v in (',', '\n', '\r', '\x00')):
             raise ValueError('development output path cannot contain commas/newlines')
@@ -636,7 +646,7 @@ class DevelopmentRuntime:
         sampler = threading.Thread(target=sample)
         evidence = {'argv': None, 'exit_status': None, 'memory': {}}
         # Never on a command line, in a log or in evidence: Docker reads it from its own environment.
-        model_token = secrets.token_hex(32)
+        model_token = '' if self.scripted_smoke else secrets.token_hex(32)
         proxy, loaded, copied_out = None, not in_volume, None
         try:
             if in_volume:
@@ -652,16 +662,22 @@ class DevelopmentRuntime:
                     evidence['error'] = 'egress setup failed before authentication or model: ' + str(error)
             if proxy is not None:
                 # Commands and Codex name the proxy by its alias; `proxy` (its checked address) is evidence.
-                settings.update(command_settings())
                 argv = docker_command(c['docker'], ['run', '-i', '--name', name, '--network', egress['network'],
-                            *restrictions(nested_sandbox=True, proc=c['proc']), *proxy_environment(), '--env', MODEL_TOKEN_VARIABLE,
-                            '--mount', workspace_mount,
-                            '--mount', f'type=bind,src={c["auth_file"]},dst=/run/subscription-auth.json,readonly',
-                            '--entrypoint', '/bin/sh', c['image'], '-eu', '-c', boot, '--',
-                            *codex[:-1], *configuration_args(command_settings()), codex[-1]])
+                            *restrictions(nested_sandbox=True, proc=c['proc']), *proxy_environment(),
+                            '--mount', workspace_mount])
+                environment = docker_environment()
+                if self.scripted_smoke:
+                    argv += ['--entrypoint', '/bin/sh', c['image'], '-eu', '-c',
+                             'test "$(cat)" = "Create hello.txt containing hello." && printf "hello\n" > /workspace/hello.txt']
+                else:
+                    argv += ['--env', MODEL_TOKEN_VARIABLE,
+                             '--mount', f'type=bind,src={c["auth_file"]},dst=/run/subscription-auth.json,readonly',
+                             '--entrypoint', '/bin/sh', c['image'], '-eu', '-c', boot, '--',
+                             *codex[:-1], *configuration_args(command_settings()), codex[-1]]
+                    environment[MODEL_TOKEN_VARIABLE] = model_token
                 sampler.start()
                 evidence = execute(argv, workspace, request, stdout, stderr,
-                                   env={**docker_environment(), MODEL_TOKEN_VARIABLE: model_token}, transform=redact)
+                                   env=environment, transform=redact)
         finally:
             done.set()
             if sampler.is_alive():

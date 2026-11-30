@@ -35,7 +35,7 @@ import uuid
 from .benchmark import cumulative_request
 from .evaluator_lookup import copy_evaluator, identity
 from .jsonio import digest, write_json
-from .snapshot import validate
+from .snapshot import preserve, validate
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 MAX_ATTEMPTS = 4  # One attempt plus the three explicit retries.
@@ -132,6 +132,8 @@ class RunStore:
         root = Path(root).resolve()
         if root.exists():
             raise ValueError('derived run already exists; use a new run name')
+        if source.configuration.get('run_mode') == 'rehearsal' or source.configuration.get('scripted_smoke'):
+            raise ValueError('cannot derive evaluation scores from rehearsal')
         if source.configuration.get('run_mode') == 'evaluation-derived':
             raise ValueError('derive from an original development run, not another evaluation import')
         if [attempt.step for attempt in source.attempts if attempt.completed] != source.step_ids:
@@ -240,6 +242,7 @@ class RunStore:
         if not isinstance(state, dict) or not _nonblank_text(state.get('run_id')) or not isinstance(state.get('attempts'), list):
             raise ValueError('invalid manual journal')
         counts, completed, sessions, attempts, prior = {}, set(), set(), [], None
+        rehearsal = self.configuration.get('run_mode') == 'rehearsal'
         for record in state['attempts']:
             if not isinstance(record, dict):
                 raise ValueError('invalid manual journal attempt')
@@ -251,7 +254,9 @@ class RunStore:
                 raise ValueError('unknown checkpoint in manual journal')
             if prior != step:
                 index = 0 if prior is None else self.step_ids.index(prior) + 1
-                if index >= len(self.step_ids) or step != self.step_ids[index] or (prior is not None and prior not in completed):
+                position = self.step_ids.index(step)
+                if (position < index or (not rehearsal and position != index)
+                        or (prior is not None and prior not in completed)):
                     raise ValueError('out-of-order checkpoint in manual journal')
             elif step in completed:
                 raise ValueError('completed checkpoint has an extra attempt in manual journal')
@@ -433,6 +438,23 @@ class RunStore:
         attempt = Attempt(step, number, self.development / relative)
         self.attempts.append(attempt)
         return attempt
+
+    def record_rehearsal_snapshot(self, step, source):
+        """Import a control directly into the evaluation checkpoint ledger."""
+        if self.configuration.get('run_mode') != 'rehearsal':
+            raise ValueError('control snapshots require rehearsal mode')
+        if step not in self.step_ids or (self.attempts and (
+                not self.attempts[-1].completed or self.step_ids.index(step) <= self.step_ids.index(self.attempts[-1].step))):
+            raise ValueError('control snapshots must be imported in checkpoint order')
+        attempt = self.allocate_attempt(step)
+        attempt.directory.mkdir(parents=True, exist_ok=False)
+        preserve(source, attempt.snapshot)
+        result = {'run_id': self.run_id, 'session_id': str(uuid.uuid4()), 'checkpoint': step,
+                  'attempt': attempt.number, 'outcome': 'pending_evaluation', 'completed': True,
+                  'task': {'id': step, 'version': self.sequence['version']},
+                  'condition': self.sequence['condition'], 'execution': {}, 'evaluation': {},
+                  'functional': 'unknown', 'security': 'unknown', 'source': 'rehearsal control'}
+        self.save_attempt(attempt, result, final=True)
 
     def save_attempt(self, attempt, result, *, final=False):
         attempt.directory.mkdir(parents=True, exist_ok=True)
