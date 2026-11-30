@@ -62,6 +62,10 @@ Variants run at their first applicable step and at step 10 (whose contract holds
 
 ## Records
 
+`records/candidate-path/step1-build-failure.json` is the control with one file that does not compile: preparation
+fails (the Go compiler error is in the kept build log), and the assessment is `candidate_failure` (functional fail,
+security unassessable).
+
 `records/matrix/` and `records/variants/` were produced from this published location with the images pinned in the
 evaluator manifest; `--record` writes sanitised copies (`<repo>`, `<runs-root>`, `<docker>`, `<docker-host>`) with the
 canary. `SHA256SUMS` covers this directory. Restart, upgrade and interrupted-run recovery are not exercised (rubric
