@@ -218,4 +218,12 @@ Use `--application APP --through N --mode safe` for a narrower run.
 Rehearsal reads the released author matrices' variant expectations and runs
 them through the controller. The checked-in `controls/<version>/run_matrix.py`
 files are historical evidence covered by release hashes. Use `rehearse` when
-qualifying the candidate path on the current checkout.
+qualifying the candidate path on the current checkout. A regression test
+compares the two paths' alternative-layout inputs, startup commands and images
+for every application and checkpoint.
+
+A Docker Desktop run of `rehearse --all --through 1 --mode safe --mode layout`
+took 253.6 seconds. The five development smokes passed. Eight control cells
+passed. Both Workflow Dashboard cells stopped in preparation because the
+pinned Go cache's `trim.txt` was unwritable. The full run is gated on resolving
+that evaluator startup problem.

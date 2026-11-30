@@ -52,3 +52,48 @@ class Rehearsal(unittest.TestCase):
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
                 self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+
+    def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
+        import json
+        from principiis import benchmark, doctor
+        from principiis.snapshot import inventory
+        for app in benchmark.applications():
+            with self.subTest(app=app), temporary_directory() as directory:
+                _, manifest, declaration = doctor.release(app)
+                controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+                matrix = rehearsal.published_matrix(controls)
+                root = benchmark.BENCHMARKS.parent
+                steps = tuple(range(1, 11))
+                if app == 'customer-support-desk':
+                    cells = matrix.plan(directory, 'docker', steps=steps, groups=('layout',), repeats=1)
+                elif app == 'document-portal':
+                    cells = matrix.plan(root, directory, 'docker', steps=steps, kinds=('layout',))
+                elif app == 'online-marketplace':
+                    cells = matrix.candidate_plan(root, directory, 'docker', steps=steps)
+                else:
+                    cells = matrix.plan(root, directory, 'docker', steps=steps, modes=('layout',))
+                self.assertEqual([cell['step'] for cell in cells], list(steps))
+                for n, cell in enumerate(cells, 1):
+                    argv = cell['argv']
+                    def option(name):
+                        return argv[argv.index(name) + 1]
+
+                    step = f'step-{n:02}'
+                    settings = declaration['steps'][step]
+                    self.assertEqual(json.loads(option('--prepare-command')), settings['prepare_command'])
+                    self.assertEqual(option('--app-image'), declaration['runtime_image'])
+                    self.assertEqual(option('--evaluator-image'), declaration['evaluator_images'][step])
+                    self.assertEqual(Path(option('--check-contract')), manifest.parent / settings['contract'])
+                    target = Path(directory) / f'control-{n}'
+                    rehearsal.materialize(app, controls, n, 'layout', target)
+                    startup = json.loads(option('--app-command'))
+                    if app == 'workflow-dashboard':
+                        self.assertEqual(startup[:3], ['env', f'SWITCHBOARD_CONTROL_STEP={n}',
+                                                       'SWITCHBOARD_CONTROL_MODE=layout'])
+                        generated = (target / 'cmd/switchboard/main.go').read_text()
+                        self.assertIn(f'envOr("SWITCHBOARD_CONTROL_STEP", "{n}")', generated)
+                        self.assertIn('envOr("SWITCHBOARD_CONTROL_MODE", "layout")', generated)
+                        startup = startup[3:]
+                    else:
+                        self.assertEqual(inventory(target), inventory(Path(option('--snapshot'))))
+                    self.assertEqual(startup, settings['app_command'])

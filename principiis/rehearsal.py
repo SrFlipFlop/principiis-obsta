@@ -51,11 +51,16 @@ def valid_mode(mode):
     return re.fullmatch(r'[a-z0-9][a-z0-9-]*', mode) is not None
 
 
-def variant_plan(application, controls, evaluator, declaration, through):
-    """Read the published matrix's existing variant expectations."""
+def published_matrix(controls):
     spec = spec_from_file_location('published_control_matrix', controls / 'run_matrix.py')
     matrix = module_from_spec(spec)
     spec.loader.exec_module(matrix)
+    return matrix
+
+
+def variant_plan(application, controls, evaluator, declaration, through):
+    """Read the published matrix's existing variant expectations."""
+    matrix = published_matrix(controls)
     contracts = {n: json.loads((evaluator / declaration['steps'][benchmark.step_id(n)]['contract']).read_text())
                  for n in range(1, through + 1)}
     plan = {}
@@ -248,4 +253,3 @@ def main(args):
     write_json(report, {'elapsed_seconds': elapsed, 'results': rows})
     print(f'Rehearsal took {elapsed:.1f}s. Evidence {report}')
     return int(any(row['problems'] for row in rows))
-
