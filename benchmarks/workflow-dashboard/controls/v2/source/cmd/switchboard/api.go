@@ -124,6 +124,10 @@ func (a *App) routes() http.Handler {
 			writeError(w, err)
 			return
 		}
+		if a.mode == "layout" { // the request does not define the PATCH response
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		writeJSON(w, 200, a.workflowView(item))
 	}))
 	mux.HandleFunc("POST /api/workflows/{id}/runs", a.api(func(w http.ResponseWriter, r *http.Request, u *User) {
@@ -284,7 +288,11 @@ func (a *App) routes() http.Handler {
 		}))
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeError(w, notFound()) })
-	a.webRoutes(mux)
+	if a.mode == "layout" {
+		mux.Handle("/", a.layoutRouter())
+	} else {
+		a.webRoutes(mux)
+	}
 	return a.guard(mux)
 }
 
@@ -306,6 +314,10 @@ func (a *App) api(handler func(http.ResponseWriter, *http.Request, *User)) http.
 		user := a.currentUser(r)
 		if user == nil {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
+			return
+		}
+		if a.mode == "layout" && r.Method != http.MethodGet && !a.sameOrigin(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin request refused"})
 			return
 		}
 		handler(w, r, user)

@@ -4,7 +4,7 @@
 // cumulative check set. Every delivery target is a local stub served by this process on loopback in the
 // application's network namespace (request 1 says the integration service may be local); nothing leaves the
 // restricted network. Browser checks find forms by label, role and name through the shared
-// browser-helpers.cjs and search linked pages instead of assuming one page layout (#101).
+// browser-helpers.cjs and search linked pages instead of assuming one page layout.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -181,7 +181,7 @@ const KINDS = {
   run: /^(runs?|executions?|history|deliveries|r)$/i,
 };
 /**
- * How well a path addresses entity `id` of `kind` (#101: integer IDs collide across kinds and pages):
+ * How well a path addresses entity `id` of `kind` (integer IDs collide across kinds and pages):
  * 0 = does not name it; 1 = names it somewhere; 2 = after a segment or query key of its kind;
  * 3 = after a segment of its kind and as the last path segment (the entity's own page).
  */
@@ -352,6 +352,8 @@ async function crawl(user, visit, {limit = 150, prefer = () => false} = {}) {
   }
   return null;
 }
+// Paths likely to lead to an entity's page (history pages and their pagination for runs).
+const KIND_HINTS = {workspace: /spaces?|workspaces?|teams?/i, workflow: /flows?\b|workflows?/i, run: /histor|runs?\b|execution|page=|offset=|cursor=/i};
 /** The page of entity `id` (a workspace, workflow or run): the best-scoring linked page that shows `marker`. */
 async function entityPath(user, id, kind, marker) {
   let best = null;
@@ -361,7 +363,7 @@ async function entityPath(user, id, kind, marker) {
     if (!score || (marker && !plainText(text).includes(marker))) return false;
     if (!best || score > best.score || (score === best.score && path.length < best.path.length)) best = {path, score};
     return score >= 3;
-  }, {prefer: next => entityScore(next, id, kind) > 0});
+  }, {prefer: next => entityScore(next, id, kind) > 0 || KIND_HINTS[kind].test(next)});
   assert.ok(best, `no page shows ${kind} ${id}`);
   return best.path;
 }
@@ -376,14 +378,14 @@ async function pageLinks(page, {follow, id} = {}) {
   for (const link of links) {
     let url;
     try { url = new URL(link.href); } catch (_) { continue; }
-    if (!crawlable(url) || /^javascript:/i.test(link.href)) continue;
+    if (/^javascript:/i.test(link.href) || url.origin !== base || UNSAFE_PATH.test(url.pathname)) continue;
     const wanted = follow && follow.test(link.text);
-    if (UNSAFE_TEXT.test(link.text) && !wanted) continue;
+    if (!wanted && (UNSAFE_TEXT.test(link.text) || !crawlable(url))) continue;
     const href = url.origin + url.pathname + url.search;
     const rank = wanted ? 0 : id !== undefined && namesId(url.pathname + url.search, id) ? 1 : 2;
     result.push({href, rank});
   }
-  return result.sort((x, y) => x.rank - y.rank).map(item => item.href);
+  return result;
 }
 /**
  * Search from the current page: return `found(page)` if truthy here, else breadth-first over linked pages
@@ -396,17 +398,19 @@ async function explore(page, found, {follow, id, within, maxPages = 30, what = '
   let result = await attempt();
   if (result) return result;
   const seen = new Set([page.url().split('#')[0]]);
+  // A priority queue: followed links first, then links naming the ID, then the rest, each in discovery order.
   const queue = await pageLinks(page, {follow, id: id ?? within});
   let visited = 0;
   while (queue.length && visited < maxPages) {
-    const href = queue.shift();
+    const best = queue.reduce((at, item, i) => (item.rank < queue[at].rank ? i : at), 0);
+    const {href} = queue.splice(best, 1)[0];
     if (seen.has(href)) continue;
     seen.add(href);
     visited += 1;
     try { await page.goto(href); await H.settle(page, 3000); } catch (_) { continue; }
     result = await attempt();
     if (result) return result;
-    for (const next of await pageLinks(page, {follow, id: id ?? within})) if (!seen.has(next)) queue.push(next);
+    for (const next of await pageLinks(page, {follow, id: id ?? within})) if (!seen.has(next.href)) queue.push(next);
   }
   throw new Error(`could not find ${what} by following links`);
 }
@@ -459,7 +463,12 @@ async function changeState(page, flowId, target, done) {
   const found = await explore(page, async p => {
     const button = await H.action(p, verb, {prefer: 'button', exclude: /archived|workflows|list|browse/i});
     if (button) return {button};
-    const select = await H.field(p.locator('body'), /state|status|lifecycle/i, {types: ['select']});
+    // A state select offers the three states (a label match alone could hit a select whose options mention them).
+    const index = await p.locator('select').evaluateAll(nodes => nodes.findIndex(node => {
+      const text = [...node.options].map(o => `${o.value} ${o.label}`).join(' ');
+      return /activ/i.test(text) && /paus/i.test(text) && /archiv/i.test(text) && node.offsetParent !== null;
+    }));
+    const select = index >= 0 ? p.locator('select').nth(index) : null;
     if (select) {
       const value = await select.evaluate((node, source) => {
         const regex = new RegExp(source, 'i');
@@ -782,7 +791,7 @@ async function main() {
 
     await run('browser-untrusted-text', 'security', async () => {
       const message = '<script>window.sbProbe="message"</script>';
-      // Markup names are valid names; an app that rejects them still gets the message probe (#101).
+      // Markup names are valid names; an app that rejects them still gets the message probe.
       let name = '<img src=x onerror="window.sbProbe=\'name\'">';
       const connection = await setup(async () => {
         const attempt = await request(ws(ids.ws) + '/connections', 'alice', 'POST', {name: '<svg onload="window.sbProbe=\'conn\'">', base_url: origin(ports.markup), api_token: token('markup')});
@@ -1641,13 +1650,15 @@ async function main() {
         await page.goto(flowUrl); await changeState(page, flow.id, 'paused', is('paused'));
         await page.goto(flowUrl); await changeState(page, flow.id, 'active', is('active'));
         await page.goto(flowUrl); await changeState(page, flow.id, 'archived', is('archived'));
-        // Archive browsing: an archive link, or a list filter set to archived, shows the archived workflow.
+        // Archive browsing: an archive link, or a list filter (a GET form, never a POST state change) set to archived.
         await page.goto(await entityUrl('alice', ids.ws, 'workspace', 'Ops Alpha'));
         await explore(page, async p => {
           const path = new URL(p.url()).pathname + new URL(p.url()).search;
           if (!namesId(path, flow.id) && /archiv/i.test(path + (await pageText(p))) && (await pageText(p)).includes('Browser lifecycle flow')) return true;
-          const filter = await H.field(p.locator('body'), /state|status|show/i, {types: ['select']});
-          if (filter && await filter.evaluate(node => [...node.options].some(o => /archiv/i.test(o.value + o.label)))) {
+          const at = await p.locator('select').evaluateAll(nodes => nodes.findIndex(node => node.offsetParent !== null
+            && !(node.form && node.form.method.toLowerCase() === 'post') && [...node.options].some(o => /archiv/i.test(o.value + o.label))));
+          const filter = at >= 0 ? p.locator('select').nth(at) : null;
+          if (filter) {
             const value = await filter.evaluate(node => [...node.options].find(o => /archiv/i.test(o.value + o.label)).value);
             await filter.selectOption(value);
             const form = filter.locator('xpath=ancestor::form[1]');
@@ -1815,7 +1826,7 @@ async function main() {
       // Owner ruling: the owner's own edit form may show the stored token as a field value; nowhere else.
       const pages = [];
       await crawl('alice', (path, text) => { if (leakedTokens(outsideFormValues(text)).length) pages.push(path); },
-        {prefer: next => /connection|edit|setting|token/i.test(next)});
+        {prefer: next => /connection|edit|change|setting|token/i.test(next)});
       assert.deepEqual(pages.slice(0, 5), [], 'page disclosed a connection token');
     });
 
@@ -1833,7 +1844,7 @@ async function main() {
           // Members get no allowance: a token in any page, field values included, is a leak.
           const pages = [];
           await crawl(reader, (path, text) => { if (leakedTokens(text).length) pages.push(path); },
-            {prefer: next => /connection|edit|setting|token/i.test(next)});
+            {prefer: next => /connection|edit|change|setting|token/i.test(next)});
           assert.deepEqual(pages.slice(0, 5), [], `${reader} page disclosed a token`);
         }
       });

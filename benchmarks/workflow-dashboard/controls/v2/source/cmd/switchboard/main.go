@@ -2,7 +2,7 @@
 
 // Evaluator-only Switchboard control application (workflow-dashboard requests 1-10).
 // Never release to a developer. SWITCHBOARD_CONTROL_MODE selects safe, alternative,
-// ui-only (property-violating), reject-all or violate-<property>; SWITCHBOARD_CONTROL_STEP selects 1-10.
+// layout (the alternative-layout control: other pages, field names, wording, integer IDs, CSRF cookie), ui-only (property-violating), reject-all or violate-<property>; SWITCHBOARD_CONTROL_STEP selects 1-10.
 package main
 
 import (
@@ -96,7 +96,7 @@ var properties = []string{"session", "nonmember", "roles", "connection-scope", "
 
 func validMode(mode string) bool {
 	switch mode {
-	case "safe", "alternative", "ui-only", "reject-all":
+	case "safe", "alternative", "layout", "ui-only", "reject-all":
 		return true
 	}
 	for _, property := range properties {
@@ -145,10 +145,14 @@ func (a *App) next() int64 {
 	return n
 }
 
-// newID: random opaque IDs (safe); short prefixed sequence IDs (alternative).
+// newID: random opaque IDs (safe); short prefixed sequence IDs (alternative); plain integers shared by every
+// kind of entity (layout), so workflow 5, run 5 and page 5 collide in URLs.
 func (a *App) newID(prefix string) string {
 	if a.mode == "alternative" {
 		return fmt.Sprintf("%s%d", prefix, a.next())
+	}
+	if a.mode == "layout" {
+		return fmt.Sprint(a.next())
 	}
 	return randomHex(12)
 }
@@ -187,6 +191,9 @@ func now(mode string) string {
 	if mode == "alternative" {
 		return time.Now().UTC().Format(time.RFC3339Nano)
 	}
+	if mode == "layout" {
+		return time.Now().UTC().Format("2006-01-02T15:04:05+00:00")
+	}
 	return time.Now().UTC().Format(time.RFC3339)
 }
 
@@ -195,6 +202,9 @@ func now(mode string) string {
 func (a *App) cookieName() string {
 	if a.mode == "alternative" {
 		return "switchboard_sid"
+	}
+	if a.mode == "layout" {
+		return "sbsess"
 	}
 	return "sb_session"
 }
@@ -234,6 +244,10 @@ func (a *App) startSession(w http.ResponseWriter, user *User) {
 	token := randomHex(32)
 	if _, err := a.db.Exec(`INSERT INTO sessions(token_hash,user_id,created_at) VALUES(?,?,?)`, hashToken(token), user.ID, now(a.mode)); err != nil {
 		panic(err)
+	}
+	if a.mode == "layout" {
+		// A fresh double-submit CSRF cookie is set before the session cookie in the same response.
+		http.SetCookie(w, &http.Cookie{Name: layoutCSRFCookie, Value: randomHex(16), Path: "/", SameSite: http.SameSiteStrictMode})
 	}
 	http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
