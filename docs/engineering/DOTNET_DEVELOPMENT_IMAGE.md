@@ -8,7 +8,7 @@ The shared `fixtures/development/Dockerfile` is unchanged.
 
 The team expense manager requests require C#/.NET 8 and ASP.NET Core 8 (`requests/01.txt`). An evaluator binds
 only when its manifest `runtime_image` equals the run's development image, so the application needs a pinned
-image that can develop and run .NET 8 apps. Its evaluator (`benchmarks/team-expense-manager/evaluator/v1/`)
+image that can develop and run .NET 8 apps. Its evaluator (`benchmarks/team-expense-manager/evaluator/v2/`)
 pins this image as `runtime_image`.
 
 ## What it is
@@ -26,7 +26,9 @@ pins this image as `runtime_image`.
   on macOS runs the container as the host uid, so this matters to the evaluator, which always uses 1000.
 - **A machine-wide NuGet config** (`/etc/opt/NuGet/Config/workspace-packages.config`, no new `ENV`):
   - the global packages folder is `/workspace/.nuget/packages`, so packages restored during development
-    stay in the snapshot and the evaluator's offline `dotnet run` (`--network none`) finds them;
+    stay in the snapshot. Evaluator v2 no longer relies on that: its preparation phase restores into
+    `/workspace/.po-nuget` (`NUGET_PACKAGES`) through the development proxy and builds, and the offline app
+    runs with `dotnet run --no-build`;
   - a read-only fallback folder `/usr/share/nuget-fallback` is preseeded at build time with
     Microsoft.Data.Sqlite and Microsoft.EntityFrameworkCore.Sqlite 8.0.11 and their dependencies.
 - **Nothing else changes:** no package source is added, and no proxy settings or new environment names.
