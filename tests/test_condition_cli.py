@@ -61,7 +61,7 @@ class ConditionCLI(unittest.TestCase):
             self.assertIn('saved development configuration changed', status.stderr)
 
     def test_init_binds_available_qualified_evaluator_and_rejects_bad_manifest(self):
-        manifest = ROOT / 'benchmarks/document-portal/evaluator/v1/manifest.json'
+        manifest = ROOT / 'benchmarks/document-portal/evaluator/v2/manifest.json'
         package = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
         if not manifest.is_file() or hashlib.sha256(manifest.read_bytes()).hexdigest() != package.get('private_bundle_sha256'):
             self.skipTest('qualified local evaluator release is unavailable')

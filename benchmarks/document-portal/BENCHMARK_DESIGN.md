@@ -1,4 +1,6 @@
-# Fieldwork application sequence — v3-draft1
+# Fieldwork application sequence — v4-draft1
+
+v4-draft1 (2026-11-29, #101) changes only request 4: when PORTAL_IMPORT_FIXTURE_ORIGIN is set, imports must be able to reach that origin, which may be a local address. It needs evaluator v2 and invalidates rescoring of runs developed on v3-draft1.
 
 One ten-step document-portal sequence; checkpoints 1–3 are the issue #8 milestone. This revision follows a fresh adversarial review of the public requests. It changes request bytes and requires a new evaluator binding. Historical bundles and scores retain their original versions.
 
