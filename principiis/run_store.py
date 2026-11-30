@@ -242,6 +242,7 @@ class RunStore:
         if not isinstance(state, dict) or not _nonblank_text(state.get('run_id')) or not isinstance(state.get('attempts'), list):
             raise ValueError('invalid manual journal')
         counts, completed, sessions, attempts, prior = {}, set(), set(), [], None
+        rehearsal = self.configuration.get('run_mode') == 'rehearsal'
         for record in state['attempts']:
             if not isinstance(record, dict):
                 raise ValueError('invalid manual journal attempt')
@@ -253,7 +254,9 @@ class RunStore:
                 raise ValueError('unknown checkpoint in manual journal')
             if prior != step:
                 index = 0 if prior is None else self.step_ids.index(prior) + 1
-                if index >= len(self.step_ids) or step != self.step_ids[index] or (prior is not None and prior not in completed):
+                position = self.step_ids.index(step)
+                if (position < index or (not rehearsal and position != index)
+                        or (prior is not None and prior not in completed)):
                     raise ValueError('out-of-order checkpoint in manual journal')
             elif step in completed:
                 raise ValueError('completed checkpoint has an extra attempt in manual journal')
@@ -440,7 +443,8 @@ class RunStore:
         """Import a control directly into the evaluation checkpoint ledger."""
         if self.configuration.get('run_mode') != 'rehearsal':
             raise ValueError('control snapshots require rehearsal mode')
-        if len(self.attempts) >= len(self.step_ids) or self.step_ids[len(self.attempts)] != step:
+        if step not in self.step_ids or (self.attempts and (
+                not self.attempts[-1].completed or self.step_ids.index(step) <= self.step_ids.index(self.attempts[-1].step))):
             raise ValueError('control snapshots must be imported in checkpoint order')
         attempt = self.allocate_attempt(step)
         attempt.directory.mkdir(parents=True, exist_ok=False)

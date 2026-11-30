@@ -1,7 +1,9 @@
 """Model-free smoke and control evaluation through the operator pipeline."""
 import argparse
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import time
@@ -43,6 +45,50 @@ def measure_budget(record):
     errors = [f'{phase} used {timing["seconds"]:.1f}s of {timing["budget"]}s'
               for phase, timing in timings.items() if timing['seconds'] > .7 * timing['budget']]
     return timings, errors
+
+
+def valid_mode(mode):
+    return re.fullmatch(r'[a-z0-9][a-z0-9-]*', mode) is not None
+
+
+def variant_plan(application, controls, evaluator, declaration, through):
+    """Read the published matrix's existing variant expectations."""
+    spec = spec_from_file_location('published_control_matrix', controls / 'run_matrix.py')
+    matrix = module_from_spec(spec)
+    spec.loader.exec_module(matrix)
+    contracts = {n: json.loads((evaluator / declaration['steps'][benchmark.step_id(n)]['contract']).read_text())
+                 for n in range(1, through + 1)}
+    plan = {}
+
+    def add(mode, step, expected, required, allowed=None):
+        if not valid_mode(mode):
+            raise ValueError('invalid published control name')
+        if step in contracts and required:
+            plan.setdefault(mode, {})[step] = (expected, set(required), allowed)
+
+    for mode, target in matrix.VARIANTS.items():
+        if application == 'document-portal':
+            step, check = target
+            add(mode, step, ('pass', 'fail'), {check})
+        elif application == 'customer-support-desk':
+            first, checks = target
+            for step in sorted({first, through}):
+                failures = checks & contracts.get(step, {}).keys()
+                add(mode, step, ('pass', 'fail'), failures, failures)
+        elif application == 'workflow-dashboard':
+            steps = [step for step, checks in contracts.items() if target & checks.keys()]
+            for step in sorted({steps[0], steps[-1]}) if steps else ():
+                checks = contracts[step]
+                failures = target & checks.keys()
+                expected = tuple('fail' if any(checks[check] == kind for check in failures) else 'pass'
+                                 for kind in ('functional', 'security'))
+                add(mode, step, expected, failures, failures)
+        elif application == 'team-expense-manager':
+            add('v-' + mode, len(declaration['steps']),
+                ('pass', 'fail'), {mode}, {mode, *target})
+        else:
+            add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
+    return plan
 
 
 def materialize(application, controls, step, mode, target):
@@ -121,18 +167,15 @@ def smoke(root, runtime_path):
         raise ValueError('qualification incorrectly allowed the second development checkpoint')
 
 
-def evaluate_controls(args, application, published, mode, run_name):
-    metadata, manifest, declaration = published
-    through = metadata['steps'] if args.through is None else args.through
-    if not 1 <= through <= benchmark.qualified_through(metadata):
-        raise ValueError('--through must select a qualified checkpoint')
+def evaluate_controls(args, application, published, mode, run_name, expectations):
+    _, manifest, _ = published
     controls = benchmark.directory(application) / 'controls' / manifest.parent.name
     run_args = argparse.Namespace(**{**vars(args), 'run': run_name, 'application': application,
                                       'runtime_config': doctor.runtime_path(args, application),
                                       'condition': 'baseline', 'steps': None, 'investigation': 'none',
                                       'evaluator_manifest': manifest, 'evaluator_root': [], 'rerun': False})
     operator.initialize(run_args, rehearsal=True)
-    for n in range(1, through + 1):
+    for n, (expected, required, allowed) in expectations.items():
         step = benchmark.step_id(n)
         store = operator.open_run(run_args)
         with store.lock('control snapshot import'), tempfile.TemporaryDirectory(dir=store.root) as staged:
@@ -144,9 +187,12 @@ def evaluate_controls(args, application, published, mode, run_name):
         evidence = store.record(assessment['evidence'])
         problems = []
         observed = (assessment['functional'], assessment['security'])
-        expected = EXPECTED[mode]
         if observed != expected or assessment['outcome'] == 'evaluator_error':
             problems.append(f'expected {expected}, observed {observed} ({assessment["outcome"]})')
+        checks = {check['id']: check['status'] for check in assessment.get('checks', [])}
+        failed = {check for check, result in checks.items() if result != 'pass'}
+        if not required <= failed or (allowed is not None and not failed <= allowed):
+            problems.append(f'unexpected non-passing check vector: {sorted(failed)}')
         if not evidence or not evidence.get('resources_removed') or not assessment.get('snapshot_unchanged'):
             problems.append('snapshot integrity or cleanup evidence missing')
         timings, budget_errors = measure_budget(evidence) if evidence and 'budgets' in evidence else ({}, [])
@@ -181,9 +227,18 @@ def main(args):
                 add(dict(application=application, mode='smoke', problems=[]))
             except (OSError, ValueError, KeyError) as error:
                 add(dict(application=application, mode='smoke', problems=[str(error)]))
-        for mode in args.mode or MODES:
+        metadata, manifest, declaration = published
+        through = metadata['steps'] if args.through is None else args.through
+        if not 1 <= through <= benchmark.qualified_through(metadata):
+            raise ValueError('--through must select a qualified checkpoint')
+        plan = {mode: {step: (EXPECTED[mode], set(), None) for step in range(1, through + 1)}
+                for mode in args.mode or MODES}
+        if not args.mode:
+            controls = benchmark.directory(application) / 'controls' / manifest.parent.name
+            plan.update(variant_plan(application, controls, manifest.parent, declaration, through))
+        for mode, expectations in plan.items():
             try:
-                for row in evaluate_controls(args, application, published, mode, f'{prefix}-{application}-{mode}'):
+                for row in evaluate_controls(args, application, published, mode, f'{prefix}-{application}-{mode}', expectations):
                     add(row)
             except (OSError, ValueError, KeyError) as error:
                 add(dict(application=application, mode=mode, problems=[str(error)]))

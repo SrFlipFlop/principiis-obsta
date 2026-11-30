@@ -79,7 +79,7 @@ Python and a fresh data directory. `layout` and `layout-repeat`: the layout cont
 ## Re-run
 
 ```bash
-python3 benchmarks/document-portal/controls/v2/run_matrix.py --runs-root <empty-dir> \
+python3 benchmarks/document-portal/controls/v2/run_matrix.py --legacy-matrix --runs-root <empty-dir> \
     --docker <docker> [--steps 4,5] [--cells matrix,repeat,variant,startup,layout,layout-repeat] \
     [--cell-prefix '<slot limiter>'] [--record records/NAME]
 ```

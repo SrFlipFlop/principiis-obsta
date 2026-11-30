@@ -41,3 +41,14 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(timings['check']['seconds'], 15)
         self.assertEqual(len(errors), 1)
         self.assertIn('check', errors[0])
+
+    def test_every_published_application_exposes_its_negative_controls(self):
+        from principiis import benchmark, doctor
+        for app in benchmark.applications():
+            with self.subTest(app=app):
+                metadata, manifest, declaration = doctor.release(app)
+                controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                self.assertTrue(variants)
+                self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
+                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
