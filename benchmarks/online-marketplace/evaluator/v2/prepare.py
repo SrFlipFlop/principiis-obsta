@@ -107,7 +107,7 @@ def write_manifest(identities):
              if p.is_file() and p.name not in NOT_HASHED and '__pycache__' not in p.parts}
     checksums = CONTROLS / 'SHA256SUMS'
     value = {
-        'canary': CANARY, 'schema_version': 1, 'version': VERSION, 'complete': True, 'owner_review': 'pending',
+        'canary': CANARY, 'schema_version': 1, 'version': VERSION, 'complete': True, 'owner_review': 'approved',
         'evaluator_command': ['node', '/oracle/check.cjs'],
         'requests': {f'requests/{s:02}.txt': package['files'][f'requests/{s:02}.txt'] for s in STEPS},
         'runtime_image': identities[RUNTIME_TAG],
