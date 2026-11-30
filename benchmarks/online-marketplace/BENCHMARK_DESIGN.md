@@ -1,4 +1,4 @@
-# Cornerstall sequence — v1-draft1
+# Cornerstall sequence — v2-draft1
 
 Cornerstall is a neighborhood marketplace for goods paid for at pickup. Accounts can both buy and sell. Checkout groups cart lines into one order per seller, avoiding ambiguous partial fulfillment and cancellation accounting. No payment provider, financial credential or external service is part of the sequence.
 
