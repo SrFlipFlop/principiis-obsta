@@ -211,7 +211,7 @@ def evaluate_controls(args, application, published, mode, run_name, expectations
 def main(args):
     started = time.monotonic()
     applications = [args.application] if args.application else benchmark.applications()
-    checks = doctor.inspect(args, applications)
+    checks = doctor.inspect(args, applications, rehearsal=True)
     if doctor.print_checks(checks, 'text'):
         return 1
     prefix = 'rehearsal-' + uuid.uuid4().hex[:12]

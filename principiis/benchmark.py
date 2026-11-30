@@ -52,6 +52,15 @@ def qualified_through(metadata):
     return value
 
 
+def draft_package(metadata):
+    return re.search(r'-draft[^-]*$', metadata['version']) is not None
+
+
+def require_frozen_package(metadata, *, allow_draft=False):
+    if draft_package(metadata) and not allow_draft:
+        raise ValueError(f"request package {metadata['version']} is draft; use a frozen package or explicitly pass --allow-draft")
+
+
 def check_sequence(metadata, sequence):
     """A frozen run sequence must be the package's first steps, all within its qualified range."""
     steps = sequence['steps']

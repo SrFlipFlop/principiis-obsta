@@ -55,6 +55,9 @@ def initialize(args, *, rehearsal=False):
     full_sequence = count == metadata['steps']
     if full_sequence and not args.evaluator_manifest:
         raise ValueError('a full-sequence run requires --evaluator-manifest during init')
+    allow_draft = getattr(args, 'allow_draft', False)
+    if full_sequence and not rehearsal:
+        benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
     requests = dict(benchmark.requests(args.application, metadata, count))
     sequence = {'id': args.application, 'version': metadata['version'],
                 'condition': {'id': condition['id'], 'version': condition['version']},
@@ -64,6 +67,7 @@ def initialize(args, *, rehearsal=False):
         'schema_version': 1, 'run_name': args.run, 'application': args.application, 'condition': sequence['condition'],
         'run_mode': 'rehearsal' if rehearsal else 'qualification' if full_sequence else 'development-rehearsal', 'evaluator_binding': 'unbound',
         'investigation': args.investigation, 'package_version': metadata['version'],
+        'allow_draft': bool(full_sequence and not rehearsal and allow_draft),
         'package_sha256': digest(benchmark.directory(args.application) / 'package.json'),
         'qualification': 'pending runtime review and scoped live acceptance; no primary scores'}
     inputs = {'runtime.json': runtime_path.read_bytes(), 'condition.json': condition_path.read_bytes(),
@@ -273,6 +277,7 @@ def parser():
     scope.add_argument('--application', choices=applications())
     scope.add_argument('--all', action='store_true')
     doctor.add_argument('--run')
+    doctor.add_argument('--allow-draft', action='store_true')
     doctor.add_argument('--runs-root', default=RUNS_ROOT)
     doctor.add_argument('--runtime-config')
     doctor.add_argument('--format', choices=('text', 'json'), default='text')
@@ -281,6 +286,7 @@ def parser():
     scope.add_argument('--application', choices=applications(), action='append')
     scope.add_argument('--all', action='store_true')
     batch.set_defaults(run=None, runtime_config=None)
+    batch.add_argument('--allow-draft', action='store_true')
     batch.add_argument('--runs-root', default=RUNS_ROOT)
     batch.add_argument('--run-suffix')
     batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
@@ -305,6 +311,7 @@ def parser():
                              default='markdown')
         command.add_argument('--verbose', action='store_true')
     init = commands['init']
+    init.add_argument('--allow-draft', action='store_true')
     init.add_argument('--application', choices=applications(), required=True)
     init.add_argument('--runtime-config', required=True)
     init.add_argument('--evaluator-manifest', help='qualified hidden evaluator release; required for a full-sequence run')

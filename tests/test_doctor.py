@@ -37,3 +37,14 @@ class Doctor(unittest.TestCase):
         args = operator.parser().parse_args(['doctor', '--all', '--format', 'json'])
         self.assertTrue(args.all)
         self.assertEqual(args.format, 'json')
+
+    def test_draft_check_is_explicit_for_qualification_and_skipped_by_rehearsal(self):
+        with temporary_directory() as directory, patch.object(doctor, 'clean_checkout'):
+            args = argparse.Namespace(runs_root=directory, run=None, runtime_config='/missing.json', allow_draft=False)
+            app = ['document-portal']
+            for allow_draft, rehearsal in ((False, False), (True, False), (False, True)):
+                with self.subTest(allow_draft=allow_draft, rehearsal=rehearsal):
+                    args.allow_draft = allow_draft
+                    checks = doctor.inspect(args, app, rehearsal=rehearsal)
+                    failures = {entry['check'] for entry in checks if entry['status'] == 'FAIL'}
+                    self.assertEqual('request-freeze' in failures, not (allow_draft or rehearsal))
