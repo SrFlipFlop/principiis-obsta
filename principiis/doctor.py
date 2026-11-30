@@ -63,7 +63,7 @@ def check_current(store, published):
             raise ValueError('run is stale: new run needed (retained evaluator changed)')
 
 
-def inspect(args, applications, *, run=None):
+def inspect(args, applications, *, run=None, rehearsal=False):
     checks = []
 
     def check(name, remediation, probe, *, application=None):
@@ -107,6 +107,19 @@ def inspect(args, applications, *, run=None):
 
         published = app_check('evaluator', 'git status --short -- benchmarks/' + application,
                               lambda: release(application))
+        if published and not rehearsal:
+            metadata = published[0]
+            allow_draft = getattr(args, 'allow_draft', False)
+            def frozen_requests():
+                benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
+                if (allow_draft and benchmark.draft_package(metadata) and run
+                        and run.configuration['application'] == application
+                        and run.configuration['run_mode'] == 'qualification'
+                        and not run.configuration.get('allow_draft')):
+                    raise ValueError('run is stale: new run needed to record --allow-draft')
+
+            app_check('request-freeze', f'principiis doctor --application {application} --allow-draft',
+                      frozen_requests)
         path = runtime_path(args, application)
         if run and application == run.configuration['application']:
             if published:

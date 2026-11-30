@@ -190,3 +190,7 @@ specific applications. The run name includes the evaluator version. Use
 it. Batch tries development at most twice per checkpoint by default and stops
 before AI review. Retained cleanup is attempted before work resumes. Batch
 writes a summary to `batch-<timestamp>.json` in the runs root.
+
+Qualification requires frozen requests. `doctor`, `batch` and full-sequence
+`init` accept `--allow-draft` for an explicit exception. New qualification runs
+record the flag. See the [freeze policy and owner checklist](../adr/0005-freeze-baseline-request-packages.md).

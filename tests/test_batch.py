@@ -85,3 +85,10 @@ class Batch(unittest.TestCase):
                 patch.object(operator, 'run_command', side_effect=AssertionError('started')):
             self.assertEqual(batch.run_application(self.args, 'document-portal', self.root / 'run', []),
                              {'status': 'blocked', 'reason': 'run is stale: new run needed'})
+
+    def test_draft_preflight_blocks_initialization(self):
+        blocked = dict(check='request-freeze', status='FAIL', detail='draft requires --allow-draft')
+        with patch.object(operator, 'initialize', side_effect=AssertionError('initialized')):
+            outcome = batch.run_application(self.args, 'document-portal', self.root / 'not-created', [blocked])
+        self.assertEqual(outcome, {'status': 'blocked', 'reason': 'draft requires --allow-draft'})
+        self.assertFalse((self.root / 'not-created').exists())
