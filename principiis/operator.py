@@ -39,7 +39,7 @@ def require_no_cleanup(report, stage):
         raise ValueError(f'retained runtime requires explicit cleanup before further {stage}')
 
 
-def initialize(args):
+def initialize(args, *, rehearsal=False):
     from . import benchmark
     from .conditions import load as load_condition
     from .development_runtime import load_config
@@ -62,7 +62,7 @@ def initialize(args):
                            'request': benchmark.request_name(n)} for n in range(1, count + 1)]}
     configuration = {
         'schema_version': 1, 'run_name': args.run, 'application': args.application, 'condition': sequence['condition'],
-        'run_mode': 'qualification' if full_sequence else 'development-rehearsal', 'evaluator_binding': 'unbound',
+        'run_mode': 'rehearsal' if rehearsal else 'qualification' if full_sequence else 'development-rehearsal', 'evaluator_binding': 'unbound',
         'investigation': args.investigation, 'package_version': metadata['version'],
         'package_sha256': digest(benchmark.directory(args.application) / 'package.json'),
         'qualification': 'pending runtime review and scoped live acceptance; no primary scores'}
@@ -74,7 +74,7 @@ def initialize(args):
             from .assessment import bind
             bind(store, args.evaluator_manifest)
         return status.build(store)
-    except Exception:
+    except BaseException:
         import shutil
         shutil.rmtree(root)
         raise
@@ -112,6 +112,8 @@ def derive_evaluation(args):
 def develop(store, args):
     from .development_runtime import DevelopmentRuntime, load_config
     with store.lock('development'):
+        if store.configuration.get('scripted_smoke'):
+            raise ValueError('scripted runtime smoke cannot launch live development')
         require_no_cleanup(status.build(store), 'development')
         step = selected_step(store, args.step)
         pipeline.check_develop(store, step, retry=args.retry)
@@ -137,6 +139,8 @@ def evaluate(store, args):
 def investigate(store, args):
     from .investigation import review_checkpoint
     with store.lock('security investigation'):
+        if store.configuration.get('run_mode') == 'rehearsal' or store.configuration.get('scripted_smoke'):
+            raise ValueError('rehearsal cannot launch AI review')
         mode = store.configuration.get('investigation', 'none')
         if mode == 'none' or (mode == 'final' and not args.final) or (mode == 'each-step' and args.final):
             raise ValueError('investigation is not enabled for this command in the frozen run')
@@ -250,6 +254,12 @@ def compare(args):
           if args.format == 'csv' else reporting.comparison_markdown(result), end='' if args.format != 'json' else '\n')
 
 
+def publish_report(report):
+    if report['run_mode'] == 'rehearsal' or report.get('scripted_smoke'):
+        raise ValueError('report scores require qualification evidence; use rehearsal output or status')
+    RunStore(report['root']).save_reports(reporting.files(report))
+
+
 def parser():
     from .benchmark import applications
     root = argparse.ArgumentParser(description=__doc__)
@@ -271,6 +281,8 @@ def parser():
     batch.add_argument('--run-suffix')
     batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
     batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
+    from .rehearsal import add_arguments
+    add_arguments(sub.add_parser('rehearse', help='exercise the real pipeline without a model'))
     comparison = sub.add_parser('compare')
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
@@ -347,6 +359,9 @@ def main():
         if not args.ai_review and any((args.config, args.prompt, args.prompt_version)):
             cli.error('reviewer options require --ai-review')
     try:
+        if args.command == 'rehearse':
+            from . import rehearsal
+            raise SystemExit(rehearsal.main(args))
         if args.command == 'batch':
             from . import batch
             raise SystemExit(batch.main(args))
@@ -365,7 +380,7 @@ def main():
             return show_logs(args)
         report, step = run_command(args)
         if args.command == 'report':
-            RunStore(report['root']).save_reports(reporting.files(report))
+            publish_report(report)
         print(json.dumps(report, indent=2) if args.format == 'json' else reporting.csv_report(report)
               if args.format == 'csv' else reporting.development_summary(report, step)
               if args.command == 'develop' and not args.verbose else reporting.markdown(report), end='')

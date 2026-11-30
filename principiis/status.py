@@ -39,6 +39,8 @@ def next_action(checkpoints, *, run_mode, bound, investigation='none', cleanup=N
         if cleanup.get(kind):
             return _action(kind, cleanup[kind], CLEANUP[kind])
     action = _development(checkpoints)
+    if run_mode == 'rehearsal':
+        action = _action('development-complete', explanation='Rehearsal snapshots are evaluation-only.')
     if run_mode == 'qualification' and not bound:
         action = _action('new-run-required', explanation='A full-sequence run needs its qualified evaluator bound during init; create a new run.')
     elif bound:

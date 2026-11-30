@@ -4,6 +4,8 @@
 def compare_reports(reports):
     if len(reports) < 2:
         raise ValueError('compare requires at least two runs')
+    if any(report.get('run_mode') == 'rehearsal' or report.get('scripted_smoke') for report in reports):
+        raise ValueError('cannot compare rehearsal scores')
     reference = reports[0]
     if not reference.get('assessment_binding'):
         raise ValueError('compared runs require a bound evaluator')
