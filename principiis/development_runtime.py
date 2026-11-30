@@ -262,7 +262,7 @@ def host_settings(config):
     return settings
 
 
-def load_config(path):
+def read_config(path):
     config = json.loads(Path(path).read_text())
     keys = {'version', 'docker', 'image', 'auth_file', 'clean_runtime_review'}
     if (not isinstance(config, dict) or not keys <= set(config) or set(config) - keys - set(HOST_SETTINGS)
@@ -273,6 +273,11 @@ def load_config(path):
         raise ValueError('development image must be pinned by a full local sha256 image ID')
     if not isinstance(config['clean_runtime_review'], str) or not config['clean_runtime_review'].strip():
         raise ValueError('a clean runtime review record is required')
+    return config
+
+
+def load_config(path):
+    config = read_config(path)
     config.update(host_settings(config))
     config['docker'] = DockerCLI(local_path(config['docker'], 'docker', executable=True), config['docker_socket'])
     config['auth_file'] = local_path(config['auth_file'], 'auth_file')

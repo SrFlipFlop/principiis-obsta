@@ -170,3 +170,15 @@ records actual requests 2–3, restricted generated-portal browser previews, a s
 identified real interruption/explicit retry and reconciled per-run exports. The owner
 walkthrough and acceptance are recorded there. Hidden evaluation remains
 unbound; these development observations do not supply primary scores.
+
+## Baseline preflight
+
+Run `principiis doctor --all` before allocating a baseline run. By default it
+uses `~/.principiis-measure/runtime-<app>.json` for each application. Use
+`--application APP --runtime-config FILE` for a different config and
+`--run RUN` to check the frozen configuration and pending operations of an
+existing run. `--format json` returns the same checks in machine-readable form.
+
+Load missing pinned images from the operator's offline archives. Rebuilding a
+checker can produce a different image ID even with the same recipe. The
+evaluator pin requires the exact ID, so the preflight checks for that ID.

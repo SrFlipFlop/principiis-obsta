@@ -254,6 +254,14 @@ def parser():
     from .benchmark import applications
     root = argparse.ArgumentParser(description=__doc__)
     sub = root.add_subparsers(dest='command', required=True)
+    doctor = sub.add_parser('doctor', help='check baseline readiness without launching a model')
+    scope = doctor.add_mutually_exclusive_group()
+    scope.add_argument('--application', choices=applications())
+    scope.add_argument('--all', action='store_true')
+    doctor.add_argument('--run')
+    doctor.add_argument('--runs-root', default=RUNS_ROOT)
+    doctor.add_argument('--runtime-config')
+    doctor.add_argument('--format', choices=('text', 'json'), default='text')
     comparison = sub.add_parser('compare')
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
@@ -330,6 +338,15 @@ def main():
         if not args.ai_review and any((args.config, args.prompt, args.prompt_version)):
             cli.error('reviewer options require --ai-review')
     try:
+        if args.command == 'doctor':
+            from . import doctor
+            applications = [args.application] if args.application else []
+            if args.all:
+                from .benchmark import applications as catalog
+                applications = catalog()
+            if doctor.print_checks(doctor.inspect(args, applications), args.format):
+                raise SystemExit(1)
+            return
         if args.command == 'compare':
             return compare(args)
         if args.command == 'logs':
