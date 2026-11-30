@@ -1,6 +1,6 @@
 # Freeze baseline request packages before qualification
 
-Status proposed for owner approval.
+Accepted by the owner. The package reviews below remain open.
 
 ## Decision
 
