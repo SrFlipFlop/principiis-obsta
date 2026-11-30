@@ -23,6 +23,8 @@ UNSCORED = {'outcome': 'evaluator_error', 'functional': 'unassessable', 'securit
 def check_develop(store, step, *, retry):
     """Raise unless `step` is the next development action; returns its sequence index."""
     configuration = store.configuration
+    if configuration.get('run_mode') == 'rehearsal':
+        raise ValueError('evaluation rehearsal cannot launch development')
     if configuration.get('run_mode') == 'evaluation-derived':
         raise ValueError('evaluation-only derived run cannot launch development')
     if configuration['run_mode'] == 'qualification':

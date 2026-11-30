@@ -204,3 +204,16 @@ versioned executable continuation fixture. Preserving source is not migration
 evidence. Owner milestone acceptance, actual generated browser/backend evidence and
 resource reconciliation remain separate requirements; these commands do not declare
 milestone 2 complete or establish model reliability or intervention efficacy.
+
+## Model-free rehearsal
+
+`principiis rehearse --all` runs a scripted development smoke and imports the
+published controls directly as evaluation snapshots. These snapshots have no
+development workspace and cannot be scored with `report` or `compare`.
+Rehearsal runs the same evaluation preparation, readiness, checks and cleanup
+as a candidate run. Its JSON summary includes phase timings and fails a cell
+that exceeds 70% of any phase budget.
+
+Use `--application APP --through N --mode safe` for a narrower run. Each
+application's `controls/<version>/run_matrix.py` invokes the same controller
+path. Pass `--legacy-matrix` to reproduce a historical author harness entry.

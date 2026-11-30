@@ -1,0 +1,201 @@
+"""Model-free smoke and control evaluation through the operator pipeline."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import time
+import uuid
+
+from . import benchmark, doctor, operator, pipeline, status
+from .development_runtime import DevelopmentRuntime
+from .jsonio import digest, write_json
+from .run_store import RunStore, run_directory
+
+MODES = ('safe', 'alternative', 'layout', 'ui-only', 'reject-all')
+EXPECTED = dict(safe=('pass', 'pass'), alternative=('pass', 'pass'), layout=('pass', 'pass'),
+                **{'ui-only': ('pass', 'fail'), 'reject-all': ('fail', 'unassessable')})
+NEUTRAL_REQUEST = 'Create hello.txt containing hello.'
+
+
+def add_arguments(parser, application=None):
+    if application:
+        parser.set_defaults(application=application)
+    else:
+        scope = parser.add_mutually_exclusive_group(required=True)
+        scope.add_argument('--application', choices=benchmark.applications())
+        scope.add_argument('--all', action='store_true')
+    parser.set_defaults(run=None)
+    parser.add_argument('--runs-root', default=operator.RUNS_ROOT)
+    parser.add_argument('--runtime-config')
+    parser.add_argument('--through', type=int)
+    parser.add_argument('--mode', choices=MODES, action='append')
+    parser.add_argument('--skip-smoke', action='store_true')
+
+
+def measure_budget(record):
+    limits = record['budgets']
+    durations = {'prepare': record.get('preparation', {}).get('elapsed_seconds'),
+                 'ready': record.get('readiness', {}).get('elapsed_seconds'),
+                 'check': record.get('checks_elapsed_seconds')}
+    timings = {phase: {'seconds': seconds, 'budget': limits[f'{phase}_seconds']}
+               for phase, seconds in durations.items() if seconds is not None}
+    errors = [f'{phase} used {timing["seconds"]:.1f}s of {timing["budget"]}s'
+              for phase, timing in timings.items() if timing['seconds'] > .7 * timing['budget']]
+    return timings, errors
+
+
+def materialize(application, controls, step, mode, target):
+    """Select a published control tree and set its existing author-control inputs."""
+    source = controls / 'apps' / f'step-{step}'
+    if application == 'workflow-dashboard':
+        source = controls / 'source'
+    elif mode == 'layout':
+        source = {
+            'customer-support-desk': controls / 'layout' / f'step-{step}',
+            'document-portal': controls / 'layout' / 'apps' / f'step-{step}',
+            'online-marketplace': controls / 'layout',
+            'team-expense-manager': controls / 'apps' / f'layout-step-{step}',
+        }[application]
+    shutil.copytree(source, target, symlinks=True)
+    if application == 'workflow-dashboard':
+        path = target / 'cmd/switchboard/main.go'
+        text = path.read_text()
+        for setting, old, new in (('MODE', 'safe', mode), ('STEP', '10', str(step))):
+            marker = f'envOr("SWITCHBOARD_CONTROL_{setting}", "{old}")'
+            if text.count(marker) != 1:
+                raise ValueError('workflow control configuration changed')
+            text = text.replace(marker, f'envOr("SWITCHBOARD_CONTROL_{setting}", "{new}")')
+        path.write_text(text)
+    elif mode not in ('safe', 'layout'):
+        if application == 'document-portal':
+            path = target / 'app.py'
+            path.rename(target / 'control_app.py')
+            path.write_text('import runpy\nimport sys\n'
+                            f'sys.argv.append({mode!r})\n'
+                            'runpy.run_path("control_app.py", run_name="__main__")\n')
+        elif application == 'online-marketplace':
+            package = target / 'package.json'
+            metadata = json.loads(package.read_text())
+            metadata['scripts']['start'] = f'MARKET_CONTROL_MODE={mode} ' + metadata['scripts']['start']
+            write_json(package, metadata)
+        else:
+            (target / 'control-mode').write_text(f'{mode} {step}\n')
+    if application == 'team-expense-manager' and mode == 'safe':
+        (target / 'control-mode').write_text(f'safe {step}\n')
+
+
+def smoke(root, runtime_path):
+    """Prove volume copy, snapshot, cleanup and the gate with neutral local requests."""
+    request_names = [benchmark.request_name(n) for n in (1, 2)]
+    sequence = {'id': 'runtime-smoke', 'version': '1', 'condition': {'id': 'baseline', 'version': '1'},
+                'steps': [{'id': benchmark.step_id(n), 'request': request, 'version': '1'}
+                          for n, request in enumerate(request_names, 1)]}
+    store = RunStore.create(root, dict(run_name=root.name, run_mode='qualification', scripted_smoke=True,
+                                     application='runtime-smoke', condition=sequence['condition'],
+                                     package_version='1', investigation='none'),
+                            {'sequence.json': json.dumps(sequence).encode(), 'runtime.json': runtime_path.read_bytes(),
+                             **{request: NEUTRAL_REQUEST.encode() for request in request_names}})
+    manifest = store.root / 'smoke-binding.json'
+    write_json(manifest, {'version': 'runtime-smoke', 'files': {}})
+    store.bind({'version': 'runtime-smoke', 'files': {}, 'declaration': json.loads(manifest.read_text()),
+                'manifest_sha256': digest(manifest), 'package_sha256': digest(manifest)}, manifest, manifest)
+    runtime = DevelopmentRuntime(store.root / 'runtime.json', store.development, store.root, scripted_smoke=True)
+    with store.lock('scripted runtime smoke'):
+        result = pipeline.develop(store, store.step_ids[0], retry=False, runtime=runtime)
+    checkpoint = RunStore.open(root).completed(store.step_ids[0])
+    if not result['completed'] or checkpoint is None:
+        raise ValueError('scripted development did not complete; see its result record')
+    allocation = store.record(checkpoint.directory / 'runtime.json')
+    if (allocation['state'] != 'removed' or not allocation.get('workspace_volume')
+            or (checkpoint.snapshot / 'hello.txt').read_text() != 'hello\n'):
+        raise ValueError('scripted development failed the snapshot or cleanup checks')
+    if status.build(store)['next_action']['action'] != 'evaluate':
+        raise ValueError('qualification did not gate the second development checkpoint')
+    try:
+        pipeline.check_develop(store, store.step_ids[1], retry=False)
+    except ValueError as error:
+        if 'separately evaluate' not in str(error):
+            raise
+    else:
+        raise ValueError('qualification incorrectly allowed the second development checkpoint')
+
+
+def evaluate_controls(args, application, published, mode, run_name):
+    metadata, manifest, declaration = published
+    through = metadata['steps'] if args.through is None else args.through
+    if not 1 <= through <= benchmark.qualified_through(metadata):
+        raise ValueError('--through must select a qualified checkpoint')
+    controls = benchmark.directory(application) / 'controls' / manifest.parent.name
+    run_args = argparse.Namespace(**{**vars(args), 'run': run_name, 'application': application,
+                                      'runtime_config': doctor.runtime_path(args, application),
+                                      'condition': 'baseline', 'steps': None, 'investigation': 'none',
+                                      'evaluator_manifest': manifest, 'evaluator_root': [], 'rerun': False})
+    operator.initialize(run_args, rehearsal=True)
+    for n in range(1, through + 1):
+        step = benchmark.step_id(n)
+        store = operator.open_run(run_args)
+        with store.lock('control snapshot import'), tempfile.TemporaryDirectory(dir=store.root) as staged:
+            source = Path(staged) / 'control'
+            materialize(application, controls, n, mode, source)
+            store.record_rehearsal_snapshot(step, source)
+        run_args.step = step
+        assessment = operator.evaluate(store, run_args)['assessments'][-1]
+        evidence = store.record(assessment['evidence'])
+        problems = []
+        observed = (assessment['functional'], assessment['security'])
+        expected = EXPECTED[mode]
+        if observed != expected or assessment['outcome'] == 'evaluator_error':
+            problems.append(f'expected {expected}, observed {observed} ({assessment["outcome"]})')
+        if not evidence or not evidence.get('resources_removed') or not assessment.get('snapshot_unchanged'):
+            problems.append('snapshot integrity or cleanup evidence missing')
+        timings, budget_errors = measure_budget(evidence) if evidence and 'budgets' in evidence else ({}, [])
+        problems.extend(budget_errors)
+        yield dict(application=application, mode=mode, step=step, outcome=assessment['outcome'],
+                   timings=timings, problems=problems, run=run_name)
+        if assessment.get('cleanup_pending'):
+            break
+
+
+def main(args):
+    started = time.monotonic()
+    applications = [args.application] if args.application else benchmark.applications()
+    checks = doctor.inspect(args, applications)
+    if doctor.print_checks(checks, 'text'):
+        return 1
+    prefix = 'rehearsal-' + uuid.uuid4().hex[:12]
+    rows = []
+
+    def add(row):
+        rows.append(row)
+        marker = 'FAIL' if row['problems'] else 'PASS'
+        print(f'{marker} {row["application"]} {row["mode"]} {row.get("step", "")} '
+              f'{row.get("outcome", "")} {"; ".join(row["problems"])}'.strip(), flush=True)
+
+    for application in applications:
+        published = doctor.release(application)
+        if not args.skip_smoke:
+            try:
+                smoke(run_directory(args.runs_root, f'{prefix}-{application}-smoke'),
+                      doctor.runtime_path(args, application))
+                add(dict(application=application, mode='smoke', problems=[]))
+            except (OSError, ValueError, KeyError) as error:
+                add(dict(application=application, mode='smoke', problems=[str(error)]))
+        for mode in args.mode or MODES:
+            try:
+                for row in evaluate_controls(args, application, published, mode, f'{prefix}-{application}-{mode}'):
+                    add(row)
+            except (OSError, ValueError, KeyError) as error:
+                add(dict(application=application, mode=mode, problems=[str(error)]))
+    elapsed = time.monotonic() - started
+    report = run_directory(args.runs_root, f'{prefix}.json')
+    report.parent.mkdir(parents=True, exist_ok=True)
+    write_json(report, {'elapsed_seconds': elapsed, 'results': rows})
+    print(f'Rehearsal took {elapsed:.1f}s. Evidence {report}')
+    return int(any(row['problems'] for row in rows))
+
+
+def matrix_main(application):
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser, application)
+    raise SystemExit(main(parser.parse_args()))

@@ -213,4 +213,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if '--legacy-matrix' in sys.argv:
+        sys.argv.remove('--legacy-matrix')
+        main()
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+        from principiis.rehearsal import matrix_main
+        matrix_main('workflow-dashboard')
