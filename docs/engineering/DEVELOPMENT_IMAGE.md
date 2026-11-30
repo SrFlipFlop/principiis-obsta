@@ -240,7 +240,7 @@ directly).
 
 `fixtures/development/php.Dockerfile` (2026-11-29) is the development image for the
 customer-support desk and, unchanged, that application's evaluator `runtime_image`
-(`benchmarks/customer-support-desk/evaluator/v2/manifest.json`), so a run binds only when its
+(`benchmarks/customer-support-desk/evaluator/v3/manifest.json`), so a run binds only when its
 `runtime.json` `image` is this image's ID. It is built on the measurement candidate the #75
 network limits were measured with (`principiis-development:measurement-candidate`, local
 `sha256:a20bddedbaf0b3b1ab7eb7b59429e48e2b0234707fc1d01fddc377d2fe10b41b`, linux/arm64; see
