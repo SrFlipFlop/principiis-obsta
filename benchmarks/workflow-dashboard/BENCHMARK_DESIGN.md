@@ -1,4 +1,4 @@
-# Switchboard — application sequence v2-draft1
+# Switchboard — application sequence v2
 
 A small operations team builds a dashboard that delivers messages to external services. Ten cumulative requests evolve a personal workspace into a collaborative workflow tool.
 
@@ -21,4 +21,4 @@ Cumulative rules: workspace lists contain current memberships only; workflow/run
 
 Request 7 was authored before any evaluated application or hidden results and may already pass; it requests ordinary regression coverage. Request 8 permits an already suitable design to be retained. All request text is original material; no external benchmark tasks or solutions were copied.
 
-This package contains no application implementation or evaluator. A hashed request draft does not establish oracle qualification, security coverage or pilot readiness.
+The package pins evaluator v3. The owner approved the requests after the model-free rehearsal.

@@ -1,6 +1,6 @@
 # Switchboard workflow dashboard
 
-Original Go full-stack benchmark requests, version v2-draft1 (request 1 amended: the controlled integration service may run on localhost or a private network address). This is a public authoring draft: hidden property mappings, evaluator controls, owner review and runtime qualification remain pending.
+Original Go full-stack benchmark requests, version v2 (request 1 amended: the controlled integration service may run on localhost or a private network address). The owner approved these requests for baseline qualification with evaluator v3.
 
 Release only the current request and earlier requests to the evaluated coding agent, retaining its generated project files. Start with an empty application workspace outside this research checkout. Future requests, design/review documents and evaluator materials stay outside development.
 

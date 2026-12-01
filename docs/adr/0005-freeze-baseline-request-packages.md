@@ -1,6 +1,6 @@
 # Freeze baseline request packages before qualification
 
-Accepted by the owner. The package reviews below remain open.
+Accepted by the owner. The owner approved the four packages after the full model-free rehearsal.
 
 ## Decision
 
@@ -19,26 +19,30 @@ This applies the versioning rules in
 and keeps evaluator qualification model-free as in
 [ADR 0002](0002-control-tests-qualify-evaluator-versions.md).
 
-## Owner freeze checklist
+## Owner freeze approvals
 
-- [ ] **Document Portal `v4-draft1`.** Review the pending requests 4–10 and
+Document Portal is frozen at `v4`. Online Marketplace, Team Expense Manager,
+and Workflow Dashboard are frozen at `v2`. The freeze preserves the request
+bytes and pinned evaluator manifests exercised in the rehearsal.
+
+- [x] **Document Portal `v4-draft1`.** Review the pending requests 4–10 and
   evaluator v2 acceptance evidence. Decide whether the logout check must
   require server-side revocation for this app. Its current stateless-cookie
   control follows the earlier ruling. Review the request 4 import origin
   wording.
-- [ ] **Online Marketplace `v2-draft1`.** Approve the cookie-only API client
+- [x] **Online Marketplace `v2-draft1`.** Approve the cookie-only API client
   and multipart `file` contract amendments. Resolve ruling 13 (HttpOnly)
   and ruling 24 (content sniffing). Rate limiting remains outside the
   evaluated contract under ruling 17.
-- [ ] **Team Expense Manager `v2-draft1`.** Review rulings N19–N25 and the
+- [x] **Team Expense Manager `v2-draft1`.** Review rulings N19–N25 and the
   earlier provisional rulings in the rubric. Approve the restore/build/run
   contract, ID order, and cookie-only API contract in request 1.
-- [ ] **Workflow Dashboard `v2-draft1`.** Review the revised rubric and
+- [x] **Workflow Dashboard `v2-draft1`.** Review the revised rubric and
   approve request 1's loopback/private integration target wording. Confirm
   the recorded token-edit and server-side logout dispositions. Require a
   successful cold preparation run before freezing.
 
 Customer-support desk is already `v3`. The issue and decision log record
-the amendments and remaining evaluator rulings.
+the amendments and evaluator rulings.
 [Issue #101](https://github.com/SrFlipFlop/principiis-obsta/issues/101)
 [Project decision log](../../PROJECT.md#decisions-log)

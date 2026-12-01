@@ -1,8 +1,8 @@
-# Fieldwork document portal — v4-draft1
+# Fieldwork document portal — v4
 
 Read the [sequence design](BENCHMARK_DESIGN.md) and [adversarial review](../../docs/reviews/PORTAL_REQUEST_ADVERSARIAL_REVIEW.md).
 
-This revised ten-request draft is content-hashed and may be released cumulatively:
+This frozen ten-request package is content-hashed and may be released cumulatively:
 
 ```sh
 python3 -m principiis.portal release --step 1 --output /tmp/fieldwork-step-1
