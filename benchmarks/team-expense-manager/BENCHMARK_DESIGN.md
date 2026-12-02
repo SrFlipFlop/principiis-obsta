@@ -1,4 +1,4 @@
-# Tally — v2-draft1 authoring design
+# Tally — v2 authoring design
 
 Tally begins with a personal expense ledger and receipts, then adds teams, claim approval, correction cycles, reporting and departure handover. Requests are cumulative except explicitly superseded lifecycle rules.
 

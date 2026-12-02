@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from support import temporary_directory
-from principiis import doctor, operator
+from principiis import benchmark, doctor, operator
 
 
 class Doctor(unittest.TestCase):
@@ -38,8 +38,19 @@ class Doctor(unittest.TestCase):
         self.assertTrue(args.all)
         self.assertEqual(args.format, 'json')
 
+    def test_all_published_packages_are_frozen(self):
+        expected = {'customer-support-desk': 'v3', 'document-portal': 'v4',
+                    'online-marketplace': 'v2', 'team-expense-manager': 'v2',
+                    'workflow-dashboard': 'v2'}
+        actual = {application: doctor.release(application)[0]['version']
+                  for application in benchmark.applications()}
+        self.assertEqual(actual, expected)
+
     def test_draft_check_is_explicit_for_qualification_and_skipped_by_rehearsal(self):
-        with temporary_directory() as directory, patch.object(doctor, 'clean_checkout'):
+        metadata, manifest, declaration = doctor.release('document-portal')
+        draft = ({**metadata, 'version': 'v4-draft1'}, manifest, declaration)
+        with temporary_directory() as directory, patch.object(doctor, 'clean_checkout'), \
+                patch.object(doctor, 'release', return_value=draft):
             args = argparse.Namespace(runs_root=directory, run=None, runtime_config='/missing.json', allow_draft=False)
             app = ['document-portal']
             for allow_draft, rehearsal in ((False, False), (True, False), (False, True)):

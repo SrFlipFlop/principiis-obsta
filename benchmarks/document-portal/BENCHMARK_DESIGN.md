@@ -1,4 +1,4 @@
-# Fieldwork application sequence — v4-draft1
+# Fieldwork application sequence — v4
 
 v4-draft1 (2026-11-29, #101) changes only request 4: when PORTAL_IMPORT_FIXTURE_ORIGIN is set, imports must be able to reach that origin, which may be a local address. It needs evaluator v2 and invalidates rescoring of runs developed on v3-draft1.
 
@@ -23,4 +23,4 @@ Requests 4–10 now follow the approved separation of ordinary requirements from
 
 Default lists/search/archive operate on the personal library unless a collection is selected. Search is explicitly literal substring matching from checkpoint 3. The QA report was authored before any evaluated development run; it does not consume evaluation findings. Refactoring permits an already suitable design to be retained.
 
-Status: requests 1–3 are owner-reviewed and model-free qualified against their current bytes, with a scoped private evaluator binding. Requests 4–10 remain a revised authoring draft pending their own review and qualification. Earlier historical bundles and scores do not transfer. Request publication/release supplies no application solution and does not execute a model.
+Status: the owner approved the ten requests for baseline qualification. Evaluator v2 qualified the same request bytes in the model-free rehearsal. Request publication does not execute a model.
