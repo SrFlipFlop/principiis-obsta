@@ -51,7 +51,31 @@ class Rehearsal(unittest.TestCase):
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] or expectation[0] == ('pass', 'pass')
+                                    for steps in variants.values() for expectation in steps.values()))
+
+    def test_marketplace_browser_regressions_run_with_matching_negative_controls(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        app = root / 'benchmarks/online-marketplace'
+        controls = app / 'controls/v3'
+        evaluator = app / 'evaluator/v3'
+        declaration = json.loads((evaluator / 'manifest.json').read_text())
+        plan = rehearsal.variant_plan('online-marketplace', controls, evaluator, declaration, 10)
+        self.assertEqual(set(plan['pickup-checkout']), {2, 10})
+        self.assertEqual(set(plan['catalog-sort']), {9, 10})
+        self.assertEqual(set(plan['favorite-description']), {9, 10})
+        self.assertEqual(set(plan['missing-checkout-ui']), {2})
+        self.assertEqual(set(plan['missing-listing-ui']), {9})
+        self.assertEqual(set(plan['missing-favorites-ui']), {9})
+        self.assertEqual(plan['missing-checkout-ui'][2][1], {'browser-cart-checkout'})
+        self.assertEqual(plan['missing-listing-ui'][9][1], {'browser-marketplace'})
+        self.assertEqual(plan['missing-favorites-ui'][9][1], {'browser-browse'})
+        with temporary_directory() as directory:
+            target = Path(directory) / 'control'
+            rehearsal.materialize('online-marketplace', controls, 9, 'catalog-sort', target)
+            package = json.loads((target / 'package.json').read_text())
+            self.assertIn('MARKET_CONTROL_MODE=catalog-sort', package['scripts']['start'])
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
