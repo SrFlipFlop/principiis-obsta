@@ -93,6 +93,12 @@ def variant_plan(application, controls, evaluator, declaration, through):
                 ('pass', 'fail'), {mode}, {mode, *target})
         else:
             add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
+    for mode, item in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+        if not valid_mode(mode):
+            raise ValueError('invalid published control name')
+        step = item['step']
+        if step in contracts:
+            plan.setdefault(mode, {})[step] = (item['expected'], set(item.get('required', ())), item.get('allowed'))
     return plan
 
 
