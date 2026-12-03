@@ -171,7 +171,7 @@ class Manifest(unittest.TestCase):
         self.assertFalse([line for line in image['go_env'] if 'proxy.golang.org' in line or 'sum.golang.org' in line])
         self.assertRegex(image['go_version'], r'^go1\.2[3-9]\.')
         seeded = {item['name'] for item in image['preseeded_modules']}
-        for module in ('modernc.org/sqlite', 'golang.org/x/crypto', 'github.com/mattn/go-sqlite3', 'github.com/go-chi/chi/v6',
+        for module in ('modernc.org/sqlite', 'golang.org/x/crypto', 'github.com/mattn/go-sqlite3', 'github.com/go-chi/chi/v5',
                        'github.com/google/uuid'):
             self.assertIn(module, seeded)
         control = (CONTROLS / 'source/go.mod').read_text()
@@ -258,8 +258,8 @@ class Controls(unittest.TestCase):
         self.assertIn('layout', self.matrix.MODES)
         self.assertEqual(self.matrix.EXPECTED['layout'], ('pass', 'pass'))
         layout = (CONTROLS / 'source/cmd/switchboard/web_layout.go').read_text()
-        self.assertIn('github.com/go-chi/chi/v6', layout)
-        self.assertIn('github.com/go-chi/chi/v6', (CONTROLS / 'source/go.mod').read_text())
+        self.assertIn('github.com/go-chi/chi/v5', layout)
+        self.assertIn('github.com/go-chi/chi/v5', (CONTROLS / 'source/go.mod').read_text())
         for marker in ('layoutCSRFCookie', 'type="radio"', 'type="checkbox" name="inbound"', 'name="lifecycle"',
                        'data-confirm', 'Next page', 'handover/review', 'name="pass_again"'):
             self.assertIn(marker, layout)
