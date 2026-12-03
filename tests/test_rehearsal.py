@@ -51,7 +51,31 @@ class Rehearsal(unittest.TestCase):
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] or expectation[0] == ('pass', 'pass')
+                                    for steps in variants.values() for expectation in steps.values()))
+
+    def test_support_desk_short_rehearsal_skips_variants_without_covered_checks(self):
+        from principiis import benchmark, doctor
+        app = 'customer-support-desk'
+        _, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, 1)
+        self.assertTrue(plan)
+        self.assertTrue(all(expectation[1] for steps in plan.values() for expectation in steps.values()))
+
+    def test_expense_workflow_regressions_run_with_the_full_matrix(self):
+        from principiis import benchmark, doctor
+        app = 'team-expense-manager'
+        _, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, 10)
+        self.assertEqual(plan['edit-receipt'][1], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['missing-receipt'][1],
+                         (('fail', 'unassessable'), {'browser-ledger', 'browser-untrusted-text'},
+                          {'browser-ledger', 'browser-untrusted-text'}))
+        for mode, step in (('search-merchant-label', 5), ('split-budget-forms', 6),
+                           ('member-action-handover', 10)):
+            self.assertEqual(plan[mode][step], (('pass', 'pass'), set(), set()))
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
