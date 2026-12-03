@@ -49,9 +49,22 @@ class Rehearsal(unittest.TestCase):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                matrix = rehearsal.published_matrix(controls)
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] for mode in matrix.VARIANTS
+                                    for expectation in variants.get(mode, {}).values()))
+
+    def test_workflow_regression_controls_are_in_full_rehearsal(self):
+        from principiis import benchmark, doctor
+        app = 'workflow-dashboard'
+        metadata, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+        self.assertEqual(set(plan['many-workspaces']), {9})
+        self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
+        self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))
+        self.assertEqual(plan['missing-lifecycle'][9][2], {'browser-lifecycle'})
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
