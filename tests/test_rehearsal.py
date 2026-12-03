@@ -51,7 +51,27 @@ class Rehearsal(unittest.TestCase):
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                positives = set(getattr(rehearsal.published_matrix(controls), 'REGRESSION_CONTROLS', {}))
+                self.assertTrue(all(expectation[1] for mode, steps in variants.items() if mode not in positives
+                                    for expectation in steps.values()))
+
+    def test_document_portal_browser_controls_enter_the_full_rehearsal(self):
+        from principiis import benchmark, doctor
+        metadata, manifest, declaration = doctor.release('document-portal')
+        controls = benchmark.directory('document-portal') / 'controls' / manifest.parent.name
+        matrix = rehearsal.published_matrix(controls)
+        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['steps'])
+        self.assertLessEqual(set(matrix.REGRESSION_CONTROLS) | set(matrix.NEGATIVE_CONTROLS), set(planned))
+        for mode, step in matrix.REGRESSION_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('pass', 'pass'), set(), set()))
+        for mode, (step, target) in matrix.NEGATIVE_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('fail', 'pass'), {target}, {target}))
+        with temporary_directory() as directory:
+            for mode, step in [*matrix.REGRESSION_CONTROLS.items(),
+                               *((mode, step) for mode, (step, _) in matrix.NEGATIVE_CONTROLS.items())]:
+                target = Path(directory) / mode
+                rehearsal.materialize('document-portal', controls, step, mode, target)
+                self.assertEqual((target / 'control-ui-mode').read_text().strip(), mode)
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json

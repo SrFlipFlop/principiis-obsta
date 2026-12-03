@@ -93,6 +93,17 @@ def variant_plan(application, controls, evaluator, declaration, through):
                 ('pass', 'fail'), {mode}, {mode, *target})
         else:
             add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
+    if application == 'document-portal':
+        for mode, step in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+            if not valid_mode(mode):
+                raise ValueError('invalid published control name')
+            if step in contracts:
+                plan.setdefault(mode, {})[step] = (('pass', 'pass'), set(), set())
+        for mode, (step, target) in getattr(matrix, 'NEGATIVE_CONTROLS', {}).items():
+            if not valid_mode(mode):
+                raise ValueError('invalid published control name')
+            if step in contracts:
+                plan.setdefault(mode, {})[step] = (('fail', 'pass'), {target}, {target})
     return plan
 
 
@@ -108,6 +119,10 @@ def materialize(application, controls, step, mode, target):
             'online-marketplace': controls / 'layout',
             'team-expense-manager': controls / 'apps' / f'layout-step-{step}',
         }[application]
+    elif application == 'document-portal' and mode in (
+            getattr(published_matrix(controls), 'REGRESSION_CONTROLS', {})
+            | getattr(published_matrix(controls), 'NEGATIVE_CONTROLS', {})):
+        source = controls / 'regression' / f'{mode}-step-{step}'
     shutil.copytree(source, target, symlinks=True)
     if application == 'workflow-dashboard':
         path = target / 'cmd/switchboard/main.go'
@@ -118,7 +133,7 @@ def materialize(application, controls, step, mode, target):
                 raise ValueError('workflow control configuration changed')
             text = text.replace(marker, f'envOr("SWITCHBOARD_CONTROL_{setting}", "{new}")')
         path.write_text(text)
-    elif mode not in ('safe', 'layout'):
+    elif mode not in ('safe', 'layout') and not (application == 'document-portal' and source.parent.name == 'regression'):
         if application == 'document-portal':
             path = target / 'app.py'
             path.rename(target / 'control_app.py')
