@@ -74,7 +74,7 @@ def run_application(args, application, root, preflight, *, interrupted=lambda: F
         store = RunStore.open(root, run_name=root.name)
         if (store.configuration['run_mode'] != 'qualification' or store.configuration.get('scripted_smoke')
                 or store.configuration['application'] != application
-            or store.configuration['condition']['id'] != args.condition):
+                or store.configuration['condition']['id'] != args.condition):
             return {'status': 'blocked', 'reason': 'batch requires a qualification run for the selected application and condition'}
         checks = doctor.inspect(args, [application], run=store)
     else:
