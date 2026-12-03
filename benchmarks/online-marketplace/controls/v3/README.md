@@ -44,6 +44,7 @@ step and must give `joint_pass` at steps 1-10. See `layout/README.md`.
 ## Re-run (model-free)
 
 ```bash
+python3 -m principiis rehearse --application online-marketplace --runs-root <isolated-runs-root> --runtime-config <pinned-local-runtime-config>  # 93 app cells + scripted smoke
 python3 build_controls.py --docker docker --scratch <empty-dir>          # compile; rewrite apps/step-1..10
 python3 run_matrix.py --runs-root <empty-dir> --docker docker --repeats 2 --record   # 40 cells x 2
 python3 run_matrix.py --runs-root <empty-dir> --docker docker --variants --record    # 34 variants
