@@ -52,6 +52,11 @@ class Batch(unittest.TestCase):
                     stdout='', stderr='', returncode=0)):
                 evaluation_cleanup.cleanup(store, args.step)
 
+    def test_run_names_include_the_condition(self):
+        self.assertEqual(batch.run_name('document-portal', 'baseline', 'v4', None), 'document-portal-baseline-v4')
+        self.assertEqual(batch.run_name('document-portal', 'plan-implement-verify', 'v4', 'try1'),
+                         'document-portal-plan-implement-verify-v4-try1')
+
     def test_retry_and_evaluator_error_do_not_block_progress(self):
         result = batch.advance(self.args, execute=self.execute)
         self.assertEqual(result['status'], 'complete')

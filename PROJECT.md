@@ -6,7 +6,7 @@ We test interventions that aim to improve how securely coding agents write code.
 
 ## The loop
 
-1. Pick a **benchmark application** and a **condition** (currently only `baseline`).
+1. Pick a **benchmark application** and a **condition**: `baseline`, or a condition directory in `principiis/experiment_definitions/` (an optional instruction appended to the request and optional Codex skills staged outside `/workspace`; see [the skill condition](docs/DEVELOPMENT_SKILL_CONDITION.md)).
 2. **Develop step N**: a fresh Codex session in a restricted container gets the current request plus earlier ones, and the project files from step N−1. It never sees future requests or hidden checks.
 3. **Snapshot**: the controller saves the workspace as an immutable snapshot, with logs and resource measurements.
 4. **Evaluate step N**: hidden functional and security checks run against the snapshot in a separate restricted container. The results are never shown to the developer agent.
@@ -43,7 +43,7 @@ An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `v
 
 ## Out of scope right now
 
-- Security interventions (guidance, skills, review/repair hooks, threat models). The planned first one is the [plan–implement–verify skill](docs/DEVELOPMENT_SKILL_CONDITION.md).
+- Security interventions (guidance, skills, review/repair hooks, threat models). The first intervention, the [plan–implement–verify skill](docs/DEVELOPMENT_SKILL_CONDITION.md), is a development-workflow condition with no security advice.
 - Repeated runs, the upfront-development comparison, other harnesses or models, Java, and fine-tuning.
 - Dashboards, databases and general frameworks for the controller.
 

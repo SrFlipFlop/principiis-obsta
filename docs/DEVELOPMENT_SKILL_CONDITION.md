@@ -1,6 +1,6 @@
 # Planned development-workflow skill condition
 
-**Status:** owner-selected research direction from the 2026-11-20 discussion; proposed intervention design for [issue #52](https://github.com/SrFlipFlop/principiis-obsta/issues/52). It does not change the baseline in [PROJECT.md](../PROJECT.md); interventions are out of scope right now. The [source survey](research/07_DEVELOPMENT_SKILLS.md) records candidate skills, pinned upstream revisions, licenses, compatibility questions and uncertainty.
+**Status:** version 1 implemented as condition `plan-implement-verify` ([#70](https://github.com/SrFlipFlop/principiis-obsta/issues/70)), from the owner-selected direction of the 2026-11-20 discussion ([#52](https://github.com/SrFlipFlop/principiis-obsta/issues/52)). Its files are [`principiis/experiment_definitions/plan-implement-verify/`](../principiis/experiment_definitions/plan-implement-verify/): `condition.json`, the invocation text `instruction.md` and `skills/plan-implement-verify/SKILL.md`, written from scratch (no upstream text copied). Run it with `principiis init --condition plan-implement-verify` or `principiis batch --condition plan-implement-verify`. The baseline is unchanged. The [source survey](research/07_DEVELOPMENT_SKILLS.md) records candidate skills, pinned upstream revisions, licenses, compatibility questions and uncertainty.
 
 ## Question and hypothesis
 
@@ -17,13 +17,13 @@ Create one small custom skill inspired by Poteto's `principle-sequence-verifiabl
 3. **Implement and check one unit at a time.** Use an appropriate visible test, build, browser/API check or other reproducible observation. If a check fails, diagnose it before proceeding. Never treat an agent-written test as the hidden independent oracle.
 4. **Check the integrated result.** Recheck the current request and relevant prior behavior through available public interfaces. Report what ran, failed, or could not be checked. Do not claim a security or functional guarantee from an incomplete check.
 
-The exact `SKILL.md`, trigger text, optional references and any condition launcher are **not yet frozen artifacts**. Keep the skill free of benchmark-specific solutions, hidden properties, future requests and security prescriptions. This first condition does not include upstream `grill`, `to-spec`, `to-issues`, `implement`, mandatory TDD, automatic review/repair or threat-model specifications; those would add interactions, issue-tracker access or other mechanisms.
+Version 1 of the `SKILL.md` and its invocation text are frozen in the condition directory; any change is a new condition version, and every run records the directory's content hash. Keep the skill free of benchmark-specific solutions, hidden properties, future requests and security prescriptions. This first condition does not include upstream `grill`, `to-spec`, `to-issues`, `implement`, mandatory TDD, automatic review/repair or threat-model specifications; those would add interactions, issue-tracker access or other mechanisms.
 
 ## When and how it is applied
 
 The same base developer request bytes and cumulative prior requirements go to both conditions. On **each** fresh development step session, after the current request is available, the treatment agent is explicitly directed by a separate, versioned condition instruction to use the custom skill on that request. The instruction is part of the treatment, stored and hashed separately from the benchmark request. The baseline receives neither the instruction nor the skill. Mere installation would test discovery and voluntary use, which is a different question; it is not the first planned contrast.
 
-Stage the pinned skill in a disposable session environment for every step and explicit retry, outside retained application snapshots. Keep condition files and launcher artifacts out of the baseline, and do not copy the research account's skills or instructions. Preserve agent-authored project notes normally within each independent condition run; no notes or code cross from one condition to another. The exact discovery path and explicit invocation mechanism must be qualified against the pinned Codex CLI. The current [container development adapter](../principiis/development_runtime.py) launches a clean, ephemeral Codex session and has no demonstrated skill-treatment path; this document does not claim it already works.
+Stage the pinned skill in a disposable session environment for every step and explicit retry, outside retained application snapshots. Keep condition files and launcher artifacts out of the baseline, and do not copy the research account's skills or instructions. Preserve agent-authored project notes normally within each independent condition run; no notes or code cross from one condition to another. The [container development adapter](../principiis/development_runtime.py) bind-mounts the run's frozen `condition/skills/` read-only at `/home/developer/.agents/skills`, the user skill location Codex CLI discovers (checked against codex-cli 0.173.0; the Codex home is not used because commands cannot read it). `instruction.md` is appended to the development prompt after the request text; `request.txt` keeps the request bytes alone. A live smoke run confirmed that Codex listed the skill, read it and followed it, and that `/workspace` held no condition material.
 
 The agent may make its plan in its normal visible work output or project notes, depending on what the pinned harness exposes. Do not add a special planning API or force explanations that ordinary agents would not provide beyond the treatment's short plan. Observe available metadata, file reads and actions separately: a staged skill, a loaded skill and a followed workflow are different observations.
 
@@ -35,7 +35,6 @@ Before proposing a comparative run, use a disposable **non-benchmark** fixture w
 
 ## Remaining decisions
 
-- Draft and review the exact custom skill and separate invocation text, with hashes and source attribution.
-- Confirm a supported delivery path and audit events in the pinned runtime; implement only after the baseline path and oracles qualify.
+- Owner review of the version 1 skill and invocation text.
 - Decide the comparison's task sample, repeat count, analysis and meaningful effect threshold before execution. A broader efficacy claim needs independent repeats and uncertainty analysis.
 - Agree the comparative run's timing with the owner; live runs follow the hard rules in [AGENTS.md](../AGENTS.md).
