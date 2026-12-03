@@ -93,10 +93,10 @@ def variant_plan(application, controls, evaluator, declaration, through):
                 ('pass', 'fail'), {mode}, {mode, *target})
         else:
             add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
-    if application == 'team-expense-manager':
-        for mode, regression in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
-            add(mode, regression['step'], tuple(regression['expected']),
-                set(regression['required']), set(regression['allowed']))
+    for mode, item in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+        allowed = item.get('allowed')
+        add(mode, item['step'], tuple(item['expected']), set(item.get('required', ())),
+            set(allowed) if allowed is not None else None)
     return plan
 
 
