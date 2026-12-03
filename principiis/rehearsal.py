@@ -93,7 +93,14 @@ def variant_plan(application, controls, evaluator, declaration, through):
                 ('pass', 'fail'), {mode}, {mode, *target})
         else:
             add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
-    if application == 'document-portal':
+    if application == 'online-marketplace':
+        for mode, steps in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+            if not valid_mode(mode):
+                raise ValueError('invalid published control name')
+            for step, (expected, required, allowed) in steps.items():
+                if step in contracts:
+                    plan.setdefault(mode, {})[step] = (expected, set(required), None if allowed is None else set(allowed))
+    elif application == 'document-portal':
         for mode, step in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
             if not valid_mode(mode):
                 raise ValueError('invalid published control name')
