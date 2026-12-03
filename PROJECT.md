@@ -18,10 +18,10 @@ We test interventions that aim to improve how securely coding agents write code.
 - Five applications with ten steps each (an initial build plus nine requests): document portal (Python), customer-support desk (PHP), team expense manager (C#/.NET), workflow dashboard (Go) and online marketplace (TypeScript/Node.js). See the [application catalog](docs/BENCHMARK_APPLICATIONS.md) and `benchmarks/<application>/`.
 - Each step starts from an empty project or the previous snapshot. One request is revealed at a time and the requests stay the same across conditions.
 - Each step gets a fresh session: it keeps project files and agent-written notes, but not earlier conversations.
-- **Primary outcome:** a step passes only if its functional checks AND its security checks pass. Unassessable outcomes are reported, never counted as passes.
-- The evaluator agent's findings are secondary evidence. They need reproducible proof and never change primary scores.
+- **Primary security outcome:** the number of confirmed vulnerabilities a final AI security review finds in each app's last checkpoint. The reviewer runs several passes, doesn't know the condition, and a finding counts only when its exploit script succeeds against the running app.
+- **Secondary outcome:** the per-step hidden checks (a step passes when its functional AND security checks pass). They are kept as they are; unassessable outcomes are reported, never counted as passes.
 - At most 3 explicit retries per step, and every attempt is kept.
-- Evaluator changes get a new version, and the affected snapshots are rescored consistently.
+- If a run breaks or its evaluation is wrong, rerun it from scratch or from the last good step.
 - Elapsed time, reported tokens and local memory are recorded. Unavailable values are recorded as unknown. Subscription use is kept separate from API-equivalent estimates.
 - Each application gets one run. Checkpoints in a run depend on each other, so the results support no reliability or efficacy claim.
 
@@ -43,7 +43,7 @@ An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `v
 
 ## Out of scope right now
 
-- Security interventions (guidance, skills, review/repair hooks, threat models). The planned first one is the [plan–implement–verify skill](docs/DEVELOPMENT_SKILL_CONDITION.md).
+- Security interventions beyond the first one (security guidance, review/repair hooks, threat models). The first intervention is the [plan–implement–verify skill](docs/DEVELOPMENT_SKILL_CONDITION.md).
 - Repeated runs, the upfront-development comparison, other harnesses or models, Java, and fine-tuning.
 - Dashboards, databases and general frameworks for the controller.
 
@@ -85,3 +85,4 @@ Status lives in GitHub issues. Read the current issue body, comments and blocker
 
 - Workflow Dashboard evaluator v3 supersedes v2 with a Go preparation fix. It removes the copied cache trim marker so Go can recreate it in writable storage. The request package remains `v2-draft1` and both runtime and checker image IDs are unchanged.
 - 2026-11-30: The owner approved the #101 evaluator versions: Document Portal v2, Workflow Dashboard v3 (which superseded v2 with a Go preparation fix while this review was open), customer-support desk v3, team expense manager v2 (with rulings N19–N25) and online marketplace v2 (confirming rulings 13, HttpOnly session cookie, and 24, picture content judged by bytes). Each manifest now carries `owner_review: "approved"` and `package.json` re-pins it. The strict server-side logout ruling does not extend to the Document Portal, which keeps its stateless-logout check. The expense manager's recorded control summaries keep pinning the pre-approval manifest they ran with; approval changed only review fields and document hashes.
+- 2026-12-03: The owner simplified the project to get comparison data faster. Security is measured mainly by a final AI security review of each app's last checkpoint (several passes, findings confirmed by exploit scripts), accepting its nondeterminism like the coding agent's own. The per-step hidden checks stay as a secondary outcome and get no further investment. Broken runs are rerun instead of rescored with provenance workarounds (for example the Online Marketplace baseline, whose runtime image was lost). No new gates, doctor checks or process unless the owner asks. Next: run the plan–implement–verify skill condition against the baseline, then make the apps harder and the requests noisier so the baseline produces vulnerabilities to measure.
