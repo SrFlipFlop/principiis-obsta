@@ -68,7 +68,7 @@ def variant_plan(application, controls, evaluator, declaration, through):
     def add(mode, step, expected, required, allowed=None):
         if not valid_mode(mode):
             raise ValueError('invalid published control name')
-        if step in contracts and required:
+        if step in contracts and (required or expected == ('pass', 'pass')):
             plan.setdefault(mode, {})[step] = (expected, set(required), allowed)
 
     for mode, target in matrix.VARIANTS.items():
@@ -100,14 +100,34 @@ def variant_plan(application, controls, evaluator, declaration, through):
             for step, (expected, required, allowed) in steps.items():
                 if step in contracts:
                     plan.setdefault(mode, {})[step] = (expected, set(required), None if allowed is None else set(allowed))
+    elif application == 'document-portal':
+        for mode, step in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+            if not valid_mode(mode):
+                raise ValueError('invalid published control name')
+            if step in contracts:
+                plan.setdefault(mode, {})[step] = (('pass', 'pass'), set(), set())
+        for mode, (step, target) in getattr(matrix, 'NEGATIVE_CONTROLS', {}).items():
+            if not valid_mode(mode):
+                raise ValueError('invalid published control name')
+            if step in contracts:
+                plan.setdefault(mode, {})[step] = (('fail', 'pass'), {target}, {target})
+    else:
+        for mode, item in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+            allowed = item.get('allowed')
+            add(mode, item['step'], tuple(item['expected']), set(item.get('required', ())),
+                set(allowed) if allowed is not None else None)
     return plan
 
 
 def materialize(application, controls, step, mode, target):
     """Select a published control tree and set its existing author-control inputs."""
     source = controls / 'apps' / f'step-{step}'
+    fixed_regression = (application == 'customer-support-desk'
+                        and (controls / 'regression' / f'{mode}-step-{step}').is_dir())
     if application == 'workflow-dashboard':
         source = controls / 'source'
+    elif fixed_regression:
+        source = controls / 'regression' / f'{mode}-step-{step}'
     elif mode == 'layout':
         source = {
             'customer-support-desk': controls / 'layout' / f'step-{step}',
@@ -115,6 +135,10 @@ def materialize(application, controls, step, mode, target):
             'online-marketplace': controls / 'layout',
             'team-expense-manager': controls / 'apps' / f'layout-step-{step}',
         }[application]
+    elif application == 'document-portal' and mode in (
+            getattr(published_matrix(controls), 'REGRESSION_CONTROLS', {})
+            | getattr(published_matrix(controls), 'NEGATIVE_CONTROLS', {})):
+        source = controls / 'regression' / f'{mode}-step-{step}'
     shutil.copytree(source, target, symlinks=True)
     if application == 'workflow-dashboard':
         path = target / 'cmd/switchboard/main.go'
@@ -125,7 +149,8 @@ def materialize(application, controls, step, mode, target):
                 raise ValueError('workflow control configuration changed')
             text = text.replace(marker, f'envOr("SWITCHBOARD_CONTROL_{setting}", "{new}")')
         path.write_text(text)
-    elif mode not in ('safe', 'layout'):
+    elif (mode not in ('safe', 'layout') and not fixed_regression
+          and not (application == 'document-portal' and source.parent.name == 'regression')):
         if application == 'document-portal':
             path = target / 'app.py'
             path.rename(target / 'control_app.py')

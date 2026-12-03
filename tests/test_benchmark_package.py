@@ -186,12 +186,12 @@ class RepositoryPackages(unittest.TestCase):
                 for name, expected in metadata['files'].items():
                     self.assertEqual(digest(package / name), expected, name)
 
-    def test_portal_pins_its_ten_step_evaluator_v2(self):
+    def test_portal_pins_its_ten_step_evaluator_v3(self):
         metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
         self.assertEqual(metadata['qualified_through'], 10)
-        # The package pins the published v2 declaration, and the request bytes it covers are unchanged.
+        # The package pins the published v3 declaration, and the request bytes it covers are unchanged.
         self.assertEqual(metadata['private_bundle_sha256'],
-                         digest(ROOT / 'benchmarks/document-portal/evaluator/v2/manifest.json'))
+                         digest(ROOT / 'benchmarks/document-portal/evaluator/v3/manifest.json'))
         self.assertEqual({name: metadata['files'][name] for name in ('requests/01.txt', 'requests/02.txt', 'requests/03.txt')}, {
             'requests/01.txt': '426fefe2bdb558eb3c9fe558faa8b9e8f33dc8489c9c275f5b1d96aaa4ed93fe',
             'requests/02.txt': 'be6615ca34246d0d32b66530532f1284a13cb072e80f58e9871539cc6a514bd9',
