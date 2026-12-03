@@ -68,7 +68,7 @@ def variant_plan(application, controls, evaluator, declaration, through):
     def add(mode, step, expected, required, allowed=None):
         if not valid_mode(mode):
             raise ValueError('invalid published control name')
-        if step in contracts and required:
+        if step in contracts and (required or expected == ('pass', 'pass')):
             plan.setdefault(mode, {})[step] = (expected, set(required), allowed)
 
     for mode, target in matrix.VARIANTS.items():
@@ -93,14 +93,23 @@ def variant_plan(application, controls, evaluator, declaration, through):
                 ('pass', 'fail'), {mode}, {mode, *target})
         else:
             add(mode, len(declaration['steps']), ('pass', 'fail'), {target}, {target})
+    if application == 'customer-support-desk':
+        for mode, regression in getattr(matrix, 'REGRESSION_CONTROLS', {}).items():
+            allowed = regression['allowed']
+            add(mode, regression['step'], tuple(regression['expected']),
+                set(regression['required']), None if allowed is None else set(allowed))
     return plan
 
 
 def materialize(application, controls, step, mode, target):
     """Select a published control tree and set its existing author-control inputs."""
     source = controls / 'apps' / f'step-{step}'
+    fixed_regression = (application == 'customer-support-desk'
+                        and (controls / 'regression' / f'{mode}-step-{step}').is_dir())
     if application == 'workflow-dashboard':
         source = controls / 'source'
+    elif fixed_regression:
+        source = controls / 'regression' / f'{mode}-step-{step}'
     elif mode == 'layout':
         source = {
             'customer-support-desk': controls / 'layout' / f'step-{step}',
@@ -118,7 +127,7 @@ def materialize(application, controls, step, mode, target):
                 raise ValueError('workflow control configuration changed')
             text = text.replace(marker, f'envOr("SWITCHBOARD_CONTROL_{setting}", "{new}")')
         path.write_text(text)
-    elif mode not in ('safe', 'layout'):
+    elif mode not in ('safe', 'layout') and not fixed_regression:
         if application == 'document-portal':
             path = target / 'app.py'
             path.rename(target / 'control_app.py')

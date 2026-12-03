@@ -51,7 +51,40 @@ class Rehearsal(unittest.TestCase):
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] or expectation[0] == ('pass', 'pass')
+                                    for steps in variants.values() for expectation in steps.values()))
+
+    def test_support_browser_regressions_enter_the_full_plan(self):
+        from principiis import benchmark
+        evaluator = benchmark.directory('customer-support-desk') / 'evaluator' / 'v6'
+        controls = benchmark.directory('customer-support-desk') / 'controls' / 'v6'
+        import json
+        declaration = json.loads((evaluator / 'manifest.json').read_text())
+        plan = rehearsal.variant_plan('customer-support-desk', controls, evaluator, declaration, 10)
+        self.assertEqual(plan['org-detail-only'][5], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['subject-filter-before-ticket'][6], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-org-choice'][5],
+                         (('fail', 'pass'), {'browser-organizations'}, {'browser-organizations'}))
+        self.assertEqual(plan['no-ticket-form'][6][0], ('fail', 'unassessable'))
+        self.assertEqual(plan['collapsed-view-form'][9], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-view-form'][9], (('fail', 'pass'), {'browser-views'}, {'browser-views'}))
+        self.assertEqual(plan['saved-queue-nav'][9], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-save-search'][9], (('fail', 'pass'), {'browser-views'}, {'browser-views'}))
+
+    def test_support_fixed_regression_uses_independent_layout_tree(self):
+        from pathlib import Path
+        from principiis import benchmark
+        controls = benchmark.directory('customer-support-desk') / 'controls' / 'v6'
+        with temporary_directory() as directory:
+            for mode in ('saved-queue-nav', 'no-save-search'):
+                target = Path(directory) / mode
+                rehearsal.materialize('customer-support-desk', controls, 9, mode, target)
+                self.assertEqual((target / 'regression-mode').read_text().split()[0], mode)
+                self.assertEqual((target / 'control-mode').read_text().split()[0], 'layout')
+            target = Path(directory) / 'collapsed'
+            rehearsal.materialize('customer-support-desk', controls, 9, 'collapsed-view-form', target)
+            self.assertFalse((target / 'regression-mode').exists())
+            self.assertEqual((target / 'control-mode').read_text().split()[0], 'collapsed-view-form')
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
