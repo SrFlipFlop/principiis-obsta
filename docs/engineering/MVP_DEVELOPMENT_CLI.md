@@ -97,7 +97,8 @@ steps must match it.
 layout. `configuration.json` is the single freeze manifest: run identity, mode, the
 controller's git commit (`controller.commit`, `dirty` when tracked controller sources
 differ from it) and `frozen_files` digests of `runtime.json`, `condition.json`,
-`sequence.json` and the requests. Every command opens the store once, which verifies
+`sequence.json` and the requests (plus `condition/` when the condition has an
+instruction or skills). Every command opens the store once, which verifies
 the manifest, lineage, evaluator binding, journal, retained snapshots and assessment
 ledgers; it does not re-verify them during the same command. Development and
 assessment results record the controller commit instead of per-file source hashes.
@@ -170,6 +171,19 @@ records actual requests 2–3, restricted generated-portal browser previews, a s
 identified real interruption/explicit retry and reconciled per-run exports. The owner
 walkthrough and acceptance are recorded there. Hidden evaluation remains
 unbound; these development observations do not supply primary scores.
+
+## Conditions
+
+A condition is a directory `principiis/experiment_definitions/<id>/`:
+`condition.json` (`id`, `version`), an optional `instruction.md` appended to the
+development prompt after the request text, and an optional `skills/` directory
+that the development runtime mounts read-only at `/home/developer/.agents/skills`,
+where Codex discovers user skills. Baseline is `condition.json` alone, so its
+invocation is unchanged. `init --condition ID` freezes the files into the run
+(`condition.json` and `condition/`) and records `{id, version, sha256}` in
+`sequence.json` and every development result; `compare` shows the id and hash.
+`batch --condition ID` names runs `<app>-<condition>-<evaluator version>`.
+Condition files must never hold hidden checks or future requests.
 
 ## Baseline preflight
 

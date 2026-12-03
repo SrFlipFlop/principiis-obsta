@@ -183,6 +183,31 @@ class DevelopmentRuntimeTests(unittest.TestCase):
             self.assertFalse((output / 'runtime-home').exists())
             self.assertIn('Docker client', evidence['memory']['scope'])
 
+    def test_condition_skills_are_one_extra_read_only_mount_outside_the_workspace(self):
+        import re
+        launches = []
+        for staged in (False, True):
+            with temporary_directory() as directory:
+                base = Path(directory)
+                config_path, config = self.configuration(base)
+                output = base / 'run'
+                runtime = DevelopmentRuntime(config_path, output, base / 'tasks')
+                workspace = output / 'workspace'; workspace.mkdir(parents=True)
+                skills = base / 'condition/skills'
+                (skills / 'demo').mkdir(parents=True)
+                (skills / 'demo/SKILL.md').write_text('---\nname: demo\n---\n')
+                options = {'skills': skills} if staged else {}
+                runtime.execute(workspace, 'request', io.StringIO(), io.StringIO(), **options)
+                text = json.dumps(self.launch(base)).replace(str(base), 'BASE')
+                launches.append(json.loads(re.sub(r'[0-9a-f]{32}', 'TOKEN', text)))
+        baseline, treated = launches
+        mount = 'type=bind,src=BASE/condition/skills,dst=/home/developer/.agents/skills,readonly'
+        index = treated.index(mount)
+        self.assertEqual(treated[index - 1], '--mount')
+        # Baseline: byte-for-byte the same invocation without the staged skills.
+        self.assertEqual(treated[:index - 1] + treated[index + 1:], baseline)
+        self.assertNotIn('.agents', json.dumps(baseline))
+
     def launch(self, base):
         commands = [json.loads(v) for v in (base/'commands.jsonl').read_text().splitlines()]
         return next(c for c in commands if c[0] == 'run' and '-i' in c)

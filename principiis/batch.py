@@ -1,4 +1,4 @@
-"""Advance baseline runs using the controller's next action."""
+"""Advance runs using the controller's next action."""
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -11,6 +11,10 @@ from .run_store import RunStore, run_directory
 
 CLEANUP_ACTIONS = ('cleanup', 'cleanup-evaluation')
 REVIEW_ACTIONS = ('evaluate --ai-review', 'evaluate --final --ai-review')
+
+
+def run_name(application, condition, version, suffix):
+    return f'{application}-{condition}-{version}' + ('-' + suffix if suffix else '')
 
 
 def step_args(args, action, step):
@@ -65,12 +69,13 @@ def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
 
 
 def run_application(args, application, root, preflight, *, interrupted=lambda: False):
-    args = argparse.Namespace(**{**vars(args), 'run': root.name})
+    args = argparse.Namespace(**{'condition': 'baseline', **vars(args), 'run': root.name})
     if root.exists():
         store = RunStore.open(root, run_name=root.name)
         if (store.configuration['run_mode'] != 'qualification' or store.configuration.get('scripted_smoke')
-                or store.configuration['application'] != application):
-            return {'status': 'blocked', 'reason': 'batch requires a qualification run for the selected application'}
+                or store.configuration['application'] != application
+                or store.configuration['condition']['id'] != args.condition):
+            return {'status': 'blocked', 'reason': 'batch requires a qualification run for the selected application and condition'}
         checks = doctor.inspect(args, [application], run=store)
     else:
         checks = preflight
@@ -81,7 +86,7 @@ def run_application(args, application, root, preflight, *, interrupted=lambda: F
     if not root.exists():
         _, manifest, _ = doctor.release(application)
         operator.initialize(argparse.Namespace(**{**vars(args), 'application': application,
-                            'runtime_config': doctor.runtime_path(args, application), 'condition': 'baseline',
+                            'runtime_config': doctor.runtime_path(args, application), 'condition': args.condition,
                             'steps': None, 'investigation': 'final', 'evaluator_manifest': manifest}))
     return advance(args, interrupted=interrupted)
 
@@ -105,9 +110,7 @@ def main(args):
             name = None
             try:
                 _, _, manifest = doctor.release(application)
-                name = f'{application}-baseline-{manifest["version"]}'
-                if args.run_suffix:
-                    name += '-' + args.run_suffix
+                name = run_name(application, getattr(args, 'condition', 'baseline'), manifest['version'], args.run_suffix)
                 root = run_directory(args.runs_root, name)
                 selected = [check for check in preflight if check['application'] in (None, application)]
                 result = run_application(args, application, root, selected, interrupted=lambda: interrupted)

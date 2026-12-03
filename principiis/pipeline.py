@@ -1,7 +1,7 @@
 """Checkpoint pipeline: develop one step, then separately evaluate its snapshot.
 
 Both operations take their runtime as a dependency. A development runtime has
-`execute(workspace, request, stdout, stderr) -> evidence` and an optional
+`execute(workspace, request, stdout, stderr[, skills=directory]) -> evidence` and an optional
 `snapshot_binding`; an evaluator has `verify(step)`, `run(candidate, output, step,
 stdout, stderr) -> evidence` (writing `output/assessment.json`) and `coverage(step)`.
 """
@@ -11,6 +11,7 @@ import shutil
 import sys
 import uuid
 
+from . import conditions
 from .candidate_dependencies import inventory as candidate_dependency_inventory
 from .run_store import MAX_ATTEMPTS, controller, digest
 from .snapshot import forbid_foreign_git, preserve, validate
@@ -80,7 +81,11 @@ def develop(store, step, *, retry, runtime):
     try:
         with (attempt.directory / 'executor.stdout').open('w') as stdout, \
                 (attempt.directory / 'executor.stderr').open('w') as stderr:
-            result['execution'] = runtime.execute(workspace, request, stdout, stderr)
+            # The condition's instruction follows the request; its skills are staged by the runtime.
+            instruction, skills = conditions.session(store.root)
+            options = {'skills': skills} if skills else {}
+            result['execution'] = runtime.execute(workspace, conditions.prompt(request, instruction),
+                                                  stdout, stderr, **options)
     except (OSError, KeyboardInterrupt) as error:
         result['execution'] = {'exit_status': None, 'error': str(error) or 'controller interrupted'}
     if result['execution']['exit_status'] == 0:

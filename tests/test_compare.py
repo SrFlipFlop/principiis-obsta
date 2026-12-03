@@ -40,5 +40,16 @@ class ComparisonTests(unittest.TestCase):
             ])
 
 
+class ComparisonOutput(unittest.TestCase):
+    def test_markdown_shows_condition_id_and_hash(self):
+        from principiis.reporting import comparison_markdown
+        first = report('ordinary', 'baseline', [('pass', 'pass')])
+        second = report('skill', 'plan-implement-verify', [('pass', 'fail')])
+        second['condition']['sha256'] = 'f' * 64
+        text = comparison_markdown(compare_reports([first, second]))
+        self.assertIn('| skill | plan-implement-verify ffffffffffff |', text)
+        self.assertIn('| ordinary | baseline |', text)
+
+
 if __name__ == '__main__':
     unittest.main()

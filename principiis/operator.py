@@ -41,11 +41,11 @@ def require_no_cleanup(report, stage):
 
 def initialize(args, *, rehearsal=False):
     from . import benchmark
-    from .conditions import load as load_condition
+    from . import conditions
     from .development_runtime import load_config
     runtime_path = Path(args.runtime_config).resolve()
     load_config(runtime_path)  # Validate configuration without starting Docker.
-    condition_path, condition = load_condition(args.condition)
+    condition_inputs, condition = conditions.freeze(args.condition)
     root = run_directory(args.runs_root, args.run)
     metadata = benchmark.load(args.application)
     limit = benchmark.qualified_through(metadata)
@@ -60,7 +60,7 @@ def initialize(args, *, rehearsal=False):
         benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
     requests = dict(benchmark.requests(args.application, metadata, count))
     sequence = {'id': args.application, 'version': metadata['version'],
-                'condition': {'id': condition['id'], 'version': condition['version']},
+                'condition': condition,
                 'steps': [{'id': benchmark.step_id(n), 'version': metadata['version'], 'sequence_version': metadata['version'],
                            'request': benchmark.request_name(n)} for n in range(1, count + 1)]}
     configuration = {
@@ -70,7 +70,7 @@ def initialize(args, *, rehearsal=False):
         'allow_draft': bool(full_sequence and not rehearsal and allow_draft),
         'package_sha256': digest(benchmark.directory(args.application) / 'package.json'),
         'qualification': 'pending runtime review and scoped live acceptance; no primary scores'}
-    inputs = {'runtime.json': runtime_path.read_bytes(), 'condition.json': condition_path.read_bytes(),
+    inputs = {'runtime.json': runtime_path.read_bytes(), **condition_inputs,
               'sequence.json': (json.dumps(sequence, indent=2) + '\n').encode(), **requests}
     store = RunStore.create(root, configuration, inputs)
     try:
@@ -281,7 +281,7 @@ def parser():
     doctor.add_argument('--runs-root', default=RUNS_ROOT)
     doctor.add_argument('--runtime-config', help='runtime JSON file, or directory of per-application runtime JSON files')
     doctor.add_argument('--format', choices=('text', 'json'), default='text')
-    batch = sub.add_parser('batch', help='develop and evaluate baseline checkpoints')
+    batch = sub.add_parser('batch', help='develop and evaluate checkpoints of one condition')
     scope = batch.add_mutually_exclusive_group(required=True)
     scope.add_argument('--application', choices=applications(), action='append')
     scope.add_argument('--all', action='store_true')
@@ -289,6 +289,7 @@ def parser():
     batch.add_argument('--allow-draft', action='store_true')
     batch.add_argument('--runs-root', default=RUNS_ROOT)
     batch.add_argument('--run-suffix')
+    batch.add_argument('--condition', default='baseline')
     batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
     batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
     from .rehearsal import add_arguments

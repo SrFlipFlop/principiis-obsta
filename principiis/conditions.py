@@ -1,23 +1,71 @@
-"""Frozen, explicitly supported development condition definitions."""
+"""Experiment conditions as data (#70).
+
+A condition is a directory `experiment_definitions/<id>/` holding:
+
+- `condition.json`: `{"id": ..., "version": ...}` (optional `kind`, `description`);
+- `instruction.md` (optional): appended to the development prompt after the request;
+- `skills/` (optional): skill directories staged read-only for Codex, outside `/workspace`.
+
+Baseline is the empty condition: `condition.json` alone. Condition material must never
+contain hidden checks or future requests.
+"""
+import hashlib
 import json
 from pathlib import Path
 import re
 
 
 DEFINITIONS = Path(__file__).with_name('experiment_definitions')
+DEFINITION_KEYS = {'id', 'version', 'kind', 'description'}
 
 
-def load(name):
+def files(name, definitions=DEFINITIONS):
+    """The condition's files as {relative path: bytes}, validated."""
     if not re.fullmatch(r'[a-z][a-z0-9-]*', name):
         raise ValueError('condition name must use lowercase letters, numbers and hyphens')
-    path = DEFINITIONS / (name + '.json')
-    if not path.is_file():
+    root = Path(definitions) / name
+    if not (root / 'condition.json').is_file():
         raise ValueError(f'condition {name!r} is not implemented')
-    definition = json.loads(path.read_text())
-    if set(definition) != {'id', 'version', 'kind'} or definition['id'] != name or not isinstance(definition['version'], str):
+    found = {}
+    for path in sorted(root.rglob('*')):
+        relative = path.relative_to(root).as_posix()
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError(f'condition file must be a regular file: {relative}')
+        if path.is_file():
+            if relative not in ('condition.json', 'instruction.md') and not relative.startswith('skills/'):
+                raise ValueError(f'unexpected condition file: {relative}')
+            found[relative] = path.read_bytes()
+    definition = json.loads(found['condition.json'])
+    if (not isinstance(definition, dict) or not {'id', 'version'} <= set(definition) <= DEFINITION_KEYS
+            or definition['id'] != name or not isinstance(definition['version'], str)):
         raise ValueError('invalid condition definition')
-    if definition['kind'] != 'ordinary':
-        raise ValueError(f'condition {name!r} requires an implemented intervention adapter')
-    if name != 'baseline':
-        raise ValueError(f'condition {name!r} has no qualified intervention implementation')
-    return path, definition
+    return found, definition
+
+
+def content_sha256(found):
+    """One digest of every file: sha256 of `<file sha256>  <path>` lines in path order."""
+    listing = ''.join(f'{hashlib.sha256(found[name]).hexdigest()}  {name}\n' for name in sorted(found))
+    return hashlib.sha256(listing.encode()).hexdigest()
+
+
+def freeze(name, definitions=DEFINITIONS):
+    """Run inputs for this condition and its record {id, version, sha256}.
+
+    `condition.json` keeps its place at the run root; other files go under `condition/`.
+    """
+    found, definition = files(name, definitions)
+    inputs = {(relative if relative == 'condition.json' else 'condition/' + relative): content
+              for relative, content in found.items()}
+    return inputs, {'id': definition['id'], 'version': definition['version'], 'sha256': content_sha256(found)}
+
+
+def session(run_root):
+    """What a development session gets from a frozen run: (instruction text or None, skills directory or None)."""
+    instruction, skills = Path(run_root) / 'condition/instruction.md', Path(run_root) / 'condition/skills'
+    return (instruction.read_text() if instruction.is_file() else None,
+            skills if skills.is_dir() else None)
+
+
+def prompt(request, instruction):
+    """The development prompt: the request bytes unchanged, then the condition's instruction, if any."""
+    return request if instruction is None else request + '\n\n' + instruction
