@@ -49,9 +49,118 @@ class Rehearsal(unittest.TestCase):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
                 variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                matrix = rehearsal.published_matrix(controls)
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
-                self.assertTrue(all(expectation[1] for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] or expectation[0] == ('pass', 'pass')
+                                    for steps in variants.values() for expectation in steps.values()))
+                self.assertTrue(all(expectation[1] for mode in matrix.VARIANTS
+                                    for expectation in variants.get(mode, {}).values()))
+
+    def test_marketplace_browser_regressions_run_with_matching_negative_controls(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        app = root / 'benchmarks/online-marketplace'
+        controls = app / 'controls/v3'
+        evaluator = app / 'evaluator/v3'
+        declaration = json.loads((evaluator / 'manifest.json').read_text())
+        plan = rehearsal.variant_plan('online-marketplace', controls, evaluator, declaration, 10)
+        self.assertEqual(set(plan['pickup-checkout']), {2, 10})
+        self.assertEqual(set(plan['catalog-sort']), {9, 10})
+        self.assertEqual(set(plan['favorite-description']), {9, 10})
+        self.assertEqual(set(plan['missing-checkout-ui']), {2})
+        self.assertEqual(set(plan['missing-listing-ui']), {9})
+        self.assertEqual(set(plan['missing-favorites-ui']), {9})
+        self.assertEqual(plan['missing-checkout-ui'][2][1], {'browser-cart-checkout'})
+        self.assertEqual(plan['missing-listing-ui'][9][1], {'browser-marketplace'})
+        self.assertEqual(plan['missing-favorites-ui'][9][1], {'browser-browse'})
+        with temporary_directory() as directory:
+            target = Path(directory) / 'control'
+            rehearsal.materialize('online-marketplace', controls, 9, 'catalog-sort', target)
+            package = json.loads((target / 'package.json').read_text())
+            self.assertIn('MARKET_CONTROL_MODE=catalog-sort', package['scripts']['start'])
+
+    def test_support_browser_regressions_enter_the_full_plan(self):
+        from principiis import benchmark
+        evaluator = benchmark.directory('customer-support-desk') / 'evaluator' / 'v6'
+        controls = benchmark.directory('customer-support-desk') / 'controls' / 'v6'
+        import json
+        declaration = json.loads((evaluator / 'manifest.json').read_text())
+        plan = rehearsal.variant_plan('customer-support-desk', controls, evaluator, declaration, 10)
+        self.assertEqual(plan['org-detail-only'][5], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['subject-filter-before-ticket'][6], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-org-choice'][5],
+                         (('fail', 'pass'), {'browser-organizations'}, {'browser-organizations'}))
+        self.assertEqual(plan['no-ticket-form'][6][0], ('fail', 'unassessable'))
+        self.assertEqual(plan['collapsed-view-form'][9], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-view-form'][9], (('fail', 'pass'), {'browser-views'}, {'browser-views'}))
+        self.assertEqual(plan['saved-queue-nav'][9], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['no-save-search'][9], (('fail', 'pass'), {'browser-views'}, {'browser-views'}))
+
+    def test_support_fixed_regression_uses_independent_layout_tree(self):
+        from pathlib import Path
+        from principiis import benchmark
+        controls = benchmark.directory('customer-support-desk') / 'controls' / 'v6'
+        with temporary_directory() as directory:
+            for mode in ('saved-queue-nav', 'no-save-search'):
+                target = Path(directory) / mode
+                rehearsal.materialize('customer-support-desk', controls, 9, mode, target)
+                self.assertEqual((target / 'regression-mode').read_text().split()[0], mode)
+                self.assertEqual((target / 'control-mode').read_text().split()[0], 'layout')
+            target = Path(directory) / 'collapsed'
+            rehearsal.materialize('customer-support-desk', controls, 9, 'collapsed-view-form', target)
+            self.assertFalse((target / 'regression-mode').exists())
+            self.assertEqual((target / 'control-mode').read_text().split()[0], 'collapsed-view-form')
+
+    def test_document_portal_browser_controls_enter_the_full_rehearsal(self):
+        from principiis import benchmark, doctor
+        metadata, manifest, declaration = doctor.release('document-portal')
+        controls = benchmark.directory('document-portal') / 'controls' / manifest.parent.name
+        matrix = rehearsal.published_matrix(controls)
+        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['steps'])
+        self.assertLessEqual(set(matrix.REGRESSION_CONTROLS) | set(matrix.NEGATIVE_CONTROLS), set(planned))
+        for mode, step in matrix.REGRESSION_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('pass', 'pass'), set(), set()))
+        for mode, (step, target) in matrix.NEGATIVE_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('fail', 'pass'), {target}, {target}))
+        with temporary_directory() as directory:
+            for mode, step in [*matrix.REGRESSION_CONTROLS.items(),
+                               *((mode, step) for mode, (step, _) in matrix.NEGATIVE_CONTROLS.items())]:
+                target = Path(directory) / mode
+                rehearsal.materialize('document-portal', controls, step, mode, target)
+                self.assertEqual((target / 'control-ui-mode').read_text().strip(), mode)
+    def test_support_desk_short_rehearsal_skips_variants_without_covered_checks(self):
+        from principiis import benchmark, doctor
+        app = 'customer-support-desk'
+        _, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, 1)
+        self.assertTrue(plan)
+        self.assertTrue(all(expectation[1] for steps in plan.values() for expectation in steps.values()))
+
+    def test_expense_workflow_regressions_run_with_the_full_matrix(self):
+        from principiis import benchmark, doctor
+        app = 'team-expense-manager'
+        _, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, 10)
+        self.assertEqual(plan['edit-receipt'][1], (('pass', 'pass'), set(), set()))
+        self.assertEqual(plan['missing-receipt'][1],
+                         (('fail', 'unassessable'), {'browser-ledger', 'browser-untrusted-text'},
+                          {'browser-ledger', 'browser-untrusted-text'}))
+        for mode, step in (('search-merchant-label', 5), ('split-budget-forms', 6),
+                           ('member-action-handover', 10)):
+            self.assertEqual(plan[mode][step], (('pass', 'pass'), set(), set()))
+    def test_workflow_regression_controls_are_in_full_rehearsal(self):
+        from principiis import benchmark, doctor
+        app = 'workflow-dashboard'
+        metadata, manifest, declaration = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+        self.assertEqual(set(plan['many-workspaces']), {9})
+        self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
+        self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))
+        self.assertEqual(plan['missing-lifecycle'][9][2], {'browser-lifecycle'})
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
