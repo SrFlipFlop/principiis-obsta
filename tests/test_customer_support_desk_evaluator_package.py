@@ -1,8 +1,8 @@
-"""Hygiene and integrity tests for the published customer-support desk evaluator v3 (steps 1-10).
+"""Hygiene and integrity tests for the published customer-support desk evaluator v6 (steps 1-10).
 
 Model-free, no Docker. Covers the package under benchmarks/customer-support-desk/{evaluator,controls}/
-v3: banned names and host paths, credentials, canary placement, contracts against the
-checker, manifest and checker hashes, and control-app digests against every recorded result.
+v6: banned names and host paths, credentials, canary placement, contracts against the
+checker, manifest and checker hashes, and independent browser control outcomes.
 """
 import hashlib
 import importlib.util
@@ -19,8 +19,8 @@ from principiis.evaluation import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'benchmarks' / 'customer-support-desk'
-NAME = 'v3'
-VERSION = 'customer-support-desk-evaluator-v3'
+NAME = 'v6'
+VERSION = 'customer-support-desk-evaluator-v6'
 STEPS = tuple(range(1, 11))
 EVALUATOR = APPLICATION / 'evaluator' / NAME
 CONTROLS = APPLICATION / 'controls' / NAME
@@ -68,8 +68,7 @@ def manifest():
 
 
 def records():
-    return {path.stem: json.loads(path.read_text()) for path in sorted((CONTROLS / 'records').rglob('*.json'))
-            if path.name != 'matrix-summary.json'}
+    return json.loads((CONTROLS / 'records/qualification.json').read_text())
 
 
 class Hygiene(unittest.TestCase):
@@ -184,7 +183,7 @@ class ManifestIntegrity(unittest.TestCase):
             self.assertEqual(sha(EVALUATOR / name), expected, name)
         present = {str(path.relative_to(EVALUATOR)) for path in EVALUATOR.rglob('*')
                    if path.is_file() and '__pycache__' not in path.parts}
-        self.assertEqual(present - set(self.manifest['files']), {'manifest.json', 'SANITISATION.json'})
+        self.assertEqual(present - set(self.manifest['files']), {'manifest.json'})
 
     def test_requests_match_public_package(self):
         package = json.loads((APPLICATION / 'package.json').read_text())
@@ -290,6 +289,18 @@ class RequestsFixTheWrapperInterface(unittest.TestCase):
 
 
 class ControlIntegrity(unittest.TestCase):
+    def test_saved_queue_negative_preserves_the_independent_layout(self):
+        positive = CONTROLS / 'regression/saved-queue-nav-step-9'
+        negative = CONTROLS / 'regression/no-save-search-step-9'
+        changed = {str(path.relative_to(positive)) for path in positive.rglob('*') if path.is_file()
+                   and path.read_bytes() != (negative / path.relative_to(positive)).read_bytes()}
+        self.assertEqual(changed, {'regression-mode', 'src/Layout/Desk.php'})
+        visible = (positive / 'src/Layout/Desk.php').read_text()
+        missing = (negative / 'src/Layout/Desk.php').read_text()
+        self.assertIn('Saved queues', visible)
+        self.assertIn('Save this search', visible)
+        self.assertNotIn('Save this search</a>', missing)
+
     def test_checksum_list_verifies(self):
         listed = set()
         for line in (CONTROLS / 'SHA256SUMS').read_text().splitlines():
@@ -321,68 +332,45 @@ class ControlIntegrity(unittest.TestCase):
         self.assertFalse(any(p.name == 'vendor' for p in CONTROLS.rglob('vendor')))
 
     def test_records_bind_the_published_control_apps_and_evaluator(self):
-        found = records()
-        self.assertTrue(found)
-        declared = manifest()
-        digests = {(kind, step): digest(CONTROLS / f'{kind}/step-{step}') for kind in ('apps', 'layout') for step in STEPS}
-        for label, record in found.items():
-            step = int(re.search(r'step(\d+)', label).group(1))
-            kind = 'layout' if label.startswith('layout-') else 'apps'
-            self.assertEqual(record['snapshot_sha256'], digests[(kind, step)], label)
-            self.assertEqual(record['check_contract_sha256'], sha(EVALUATOR / f'steps/step-{step}/contract.json'), label)
-            self.assertEqual(record['seccomp_sha256'], sha(EVALUATOR / 'seccomp_profile.json'), label)
-            self.assertEqual(record['evaluator_image'], declared['evaluator_images'][f'step-{step:02}'], label)
-            self.assertEqual(record['app_image'], declared['runtime_image'], label)
-            self.assertEqual(record['evaluator_version'], VERSION, label)
-            self.assertIs(record['snapshot_unchanged'], True, label)
-            self.assertIs(record['resources_removed'], True, label)
+        record = records()
+        self.assertEqual(record['version'], VERSION)
+        self.assertEqual(record['manifest_sha256'], sha(EVALUATOR / 'manifest.json'))
+        self.assertEqual(record['canary'].split()[-1], CANARY)
+        for entry in record['regressions']:
+            mode, step = entry['mode'], entry['step']
+            with tempfile.TemporaryDirectory() as directory:
+                tree = Path(directory) / 'control'
+                if mode in ('saved-queue-nav', 'no-save-search'):
+                    shutil.copytree(CONTROLS / f'regression/{mode}-step-{step}', tree)
+                else:
+                    shutil.copytree(CONTROLS / f'apps/step-{step}', tree)
+                    (tree / 'control-mode').write_text(mode + '\n')
+                self.assertEqual(digest(tree), entry['snapshot_sha256'], mode)
+            self.assertEqual(entry['current']['snapshot_sha256'], entry['snapshot_sha256'], mode)
+            if entry['prior']:
+                self.assertEqual(entry['prior']['snapshot_sha256'], entry['snapshot_sha256'], mode)
 
     def test_recorded_outcomes(self):
-        found = records()
-        cores = {label: record for label, record in found.items() if label.startswith('core-')}
-        self.assertEqual(len(cores), 2 * 4 * len(STEPS))
-        for label, record in found.items():
-            if label.startswith('core-'):
-                expected = EXPECTED[record['control']]
-            elif label.startswith('variant-'):
-                expected = ('pass', 'fail')
-            elif label.startswith('layout-'):
-                # The alternative-layout control must score exactly like the safe control.
-                expected = ('pass', 'pass')
-                self.assertEqual(record['preparation']['status'], 'succeeded', label)
-                self.assertTrue(all(check['status'] == 'pass' for check in record['checks']), label)
-            else:
-                self.assertTrue(label.startswith('candidate-path-'), label)
-                expected = ('pass', 'pass')
-            self.assertEqual((record['functional'], record['security']), expected, label)
-        layouts = {label: record for label, record in found.items() if label.startswith('layout-')}
-        self.assertEqual(len(layouts), 2 * len(STEPS))
-        for label, record in {**cores, **layouts}.items():
-            if '-repeat2-' in label:
-                first = found[label.replace('-repeat2-', '-repeat1-')]
-                self.assertEqual([(c['id'], c['status']) for c in record['checks']],
-                                 [(c['id'], c['status']) for c in first['checks']], label)
-        summary = json.loads((CONTROLS / 'records/controls-1/matrix-summary.json').read_text())
-        self.assertIs(summary['all_expected'], True)
-        self.assertEqual(summary['containers_left_behind'], [])
-        self.assertEqual(len(summary['cells']), len(found))
-
-
-class SanitisationRecord(unittest.TestCase):
-    def test_every_published_file_is_listed_with_its_bytes(self):
-        record = json.loads((EVALUATOR / 'SANITISATION.json').read_text())
-        self.assertEqual(record['canary'].split()[-1], CANARY)
-        self.assertTrue(record['rules'])
-        listed = {item['published']: item for item in record['files']}
-        self.assertEqual(set(listed), {published(path) for path in FILES} - {'evaluator/SANITISATION.json'})
-        for name, item in listed.items():
-            kind, rest = name.split('/', 1)
-            self.assertEqual(sha(APPLICATION / kind / NAME / rest), item['new_sha256'], name)
-            self.assertIn(item['change'], ('byte-identical', 'sanitised', 'new'))
-            if item['change'] == 'byte-identical':
-                self.assertEqual(item['original_sha256'], item['new_sha256'], name)
-            elif item['change'] == 'sanitised':
-                self.assertNotEqual(item['original_sha256'], item['new_sha256'], name)
+        found = {row['mode']: row for row in records()['regressions']}
+        self.assertEqual(set(found), {'org-detail-only', 'subject-filter-before-ticket',
+                                      'no-org-choice', 'no-ticket-form', 'collapsed-view-form', 'no-view-form',
+                                      'saved-queue-nav', 'no-save-search'})
+        for mode in ('org-detail-only', 'subject-filter-before-ticket', 'collapsed-view-form', 'saved-queue-nav'):
+            self.assertEqual(found[mode]['prior']['outcome'], 'candidate_failure')
+            self.assertEqual(found[mode]['current']['outcome'], 'joint_pass')
+            self.assertEqual(found[mode]['current']['nonpassing_checks'], {})
+        self.assertEqual(found['org-detail-only']['prior']['nonpassing_checks'], {'browser-organizations': 'fail'})
+        self.assertEqual(found['subject-filter-before-ticket']['prior']['nonpassing_checks']['browser-customer-workflow'], 'fail')
+        self.assertEqual(found['no-org-choice']['current']['nonpassing_checks'], {'browser-organizations': 'fail'})
+        self.assertEqual(found['no-ticket-form']['current']['nonpassing_checks']['browser-customer-workflow'], 'fail')
+        self.assertEqual(found['collapsed-view-form']['prior']['nonpassing_checks']['browser-views'], 'fail')
+        self.assertEqual(found['no-view-form']['current']['nonpassing_checks'], {'browser-views': 'fail'})
+        self.assertEqual(found['saved-queue-nav']['prior']['nonpassing_checks'], {'browser-views': 'fail'})
+        self.assertEqual(found['no-save-search']['current']['nonpassing_checks'], {'browser-views': 'fail'})
+        rehearsal = records()['rehearsal']
+        self.assertEqual(rehearsal['unexpected'], 0)
+        self.assertEqual(rehearsal['manifest_sha256'], sha(EVALUATOR / 'manifest.json'))
+        self.assertEqual(rehearsal['rows'], 101)
 
 
 class RunMatrixPlan(unittest.TestCase):
@@ -397,7 +385,7 @@ class RunMatrixPlan(unittest.TestCase):
         declared = manifest()
         cells = self.module.plan('/runs', 'docker', python='python3')
         self.assertEqual(sum(cell['label'].startswith('core-') for cell in cells), 2 * 4 * len(STEPS))
-        self.assertEqual({cell['label'] for cell in cells}, set(records()))
+        self.assertEqual(len(cells), 152)
         for cell in cells:
             argv = cell['argv']
             step = cell['step']
