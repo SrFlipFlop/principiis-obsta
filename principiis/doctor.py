@@ -14,7 +14,8 @@ from .run_store import REPOSITORY, RunStore, digest, run_directory
 
 
 def runtime_path(args, application):
-    return Path(args.runtime_config or f'~/.principiis-measure/runtime-{application}.json').expanduser()
+    selected = Path(args.runtime_config or f'~/.principiis-measure/runtime-{application}.json').expanduser()
+    return selected / f'runtime-{application}.json' if selected.is_dir() else selected
 
 
 def clean_checkout():
@@ -45,6 +46,34 @@ def release(application):
     if not matches(manifest.parent, manifest.name, metadata['private_bundle_sha256'], declaration['files']):
         raise ValueError('evaluator dependency SHA-256 differs from the manifest')
     return metadata, manifest, declaration
+
+
+def qualification_evidence(metadata, manifest):
+    """Reject absent or stale control evidence for the evaluator being released."""
+    record_path = (manifest.parents[2] / 'controls' / manifest.parent.name /
+                   'records' / 'qualification.json')
+    try:
+        record = json.loads(record_path.read_text())
+    except FileNotFoundError as error:
+        raise ValueError('qualification evidence is missing') from error
+    if not isinstance(record, dict):
+        raise ValueError('qualification evidence is invalid')
+    pin = record.get('manifest_sha256', record.get('evaluator_manifest_sha256'))
+    if pin != metadata['private_bundle_sha256']:
+        raise ValueError('qualification evidence belongs to a different manifest')
+    rehearsal = record.get('rehearsal') or record.get('full_rehearsal')
+    if rehearsal is None and 'cells' in record and 'unexpected' in record:
+        rehearsal = record
+    if not isinstance(rehearsal, dict):
+        raise ValueError('qualification evidence is incomplete')
+    cells = rehearsal.get('cells')
+    rows = rehearsal.get('rows')
+    if not ((isinstance(cells, list) and bool(cells)) or
+            (type(rows) is int and rows > 0)):
+        raise ValueError('qualification evidence is incomplete')
+    if rehearsal.get('unexpected') or rehearsal.get('all_as_expected') is False:
+        raise ValueError('qualification rehearsal has unexpected outcomes')
+    return record
 
 
 def check_current(store, published):
@@ -120,6 +149,9 @@ def inspect(args, applications, *, run=None, rehearsal=False):
 
             app_check('request-freeze', f'principiis doctor --application {application} --allow-draft',
                       frozen_requests)
+            app_check('qualification-evidence',
+                      f'principiis rehearse --application {application}',
+                      lambda: qualification_evidence(metadata, published[1]))
         path = runtime_path(args, application)
         if run and application == run.configuration['application']:
             if published:
