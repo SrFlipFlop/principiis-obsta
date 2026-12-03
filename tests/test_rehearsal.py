@@ -57,6 +57,23 @@ class Rehearsal(unittest.TestCase):
                 self.assertTrue(all(expectation[1] for mode in matrix.VARIANTS
                                     for expectation in variants.get(mode, {}).values()))
 
+    def test_document_portal_browser_controls_enter_the_full_rehearsal(self):
+        from principiis import benchmark, doctor
+        metadata, manifest, declaration = doctor.release('document-portal')
+        controls = benchmark.directory('document-portal') / 'controls' / manifest.parent.name
+        matrix = rehearsal.published_matrix(controls)
+        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['steps'])
+        self.assertLessEqual(set(matrix.REGRESSION_CONTROLS) | set(matrix.NEGATIVE_CONTROLS), set(planned))
+        for mode, step in matrix.REGRESSION_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('pass', 'pass'), set(), set()))
+        for mode, (step, target) in matrix.NEGATIVE_CONTROLS.items():
+            self.assertEqual(planned[mode][step], (('fail', 'pass'), {target}, {target}))
+        with temporary_directory() as directory:
+            for mode, step in [*matrix.REGRESSION_CONTROLS.items(),
+                               *((mode, step) for mode, (step, _) in matrix.NEGATIVE_CONTROLS.items())]:
+                target = Path(directory) / mode
+                rehearsal.materialize('document-portal', controls, step, mode, target)
+                self.assertEqual((target / 'control-ui-mode').read_text().strip(), mode)
     def test_support_desk_short_rehearsal_skips_variants_without_covered_checks(self):
         from principiis import benchmark, doctor
         app = 'customer-support-desk'
