@@ -279,7 +279,7 @@ def parser():
     doctor.add_argument('--run')
     doctor.add_argument('--allow-draft', action='store_true')
     doctor.add_argument('--runs-root', default=RUNS_ROOT)
-    doctor.add_argument('--runtime-config')
+    doctor.add_argument('--runtime-config', help='runtime JSON file, or directory of per-application runtime JSON files')
     doctor.add_argument('--format', choices=('text', 'json'), default='text')
     batch = sub.add_parser('batch', help='develop and evaluate baseline checkpoints')
     scope = batch.add_mutually_exclusive_group(required=True)
