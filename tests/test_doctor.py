@@ -47,6 +47,17 @@ class Doctor(unittest.TestCase):
             data['rehearsal'] = {'unexpected': 0, 'rows': 99}
             record.write_text(json.dumps(data))
             self.assertEqual(doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest), data)
+            data['rehearsal'] = {'cells': [1]}
+            record.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest)
+            data['rehearsal'] = {'cells': [1], 'all_as_expected': True}
+            record.write_text(json.dumps(data))
+            self.assertEqual(doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest), data)
+            data['rehearsal']['unexpected'] = 1
+            record.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, 'unexpected'):
+                doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest)
             data = {'manifest_sha256': pin, 'unexpected': 0, 'cells': [1]}
             record.write_text(json.dumps(data))
             self.assertEqual(doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest), data)

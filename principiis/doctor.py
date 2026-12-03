@@ -71,7 +71,11 @@ def qualification_evidence(metadata, manifest):
     if not ((isinstance(cells, list) and bool(cells)) or
             (type(rows) is int and rows > 0)):
         raise ValueError('qualification evidence is incomplete')
-    if rehearsal.get('unexpected') or rehearsal.get('all_as_expected') is False:
+    if 'unexpected' not in rehearsal and 'all_as_expected' not in rehearsal:
+        raise ValueError('qualification evidence is incomplete')
+    if (('unexpected' in rehearsal and
+         (type(rehearsal['unexpected']) is not int or rehearsal['unexpected'] != 0)) or
+            ('all_as_expected' in rehearsal and rehearsal['all_as_expected'] is not True)):
         raise ValueError('qualification rehearsal has unexpected outcomes')
     return record
 
