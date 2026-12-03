@@ -64,6 +64,7 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(set(plan['many-workspaces']), {9})
         self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
         self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))
+        self.assertEqual(plan['missing-lifecycle'][9][2], {'browser-lifecycle'})
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json

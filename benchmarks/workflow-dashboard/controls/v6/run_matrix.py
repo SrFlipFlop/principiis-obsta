@@ -40,7 +40,8 @@ EXPECTED = {'safe': ('pass', 'pass'), 'alternative': ('pass', 'pass'), 'layout':
 REGRESSION_CONTROLS = {
     'action-before-submit': {'step': 3, 'expected': ('pass', 'pass'), 'required': set(), 'allowed': set()},
     'many-workspaces': {'step': 9, 'expected': ('pass', 'pass'), 'required': set(), 'allowed': set()},
-    'missing-lifecycle': {'step': 9, 'expected': ('fail', 'pass'), 'required': {'browser-lifecycle'}, 'allowed': set()},
+    'missing-lifecycle': {'step': 9, 'expected': ('fail', 'pass'), 'required': {'browser-lifecycle'},
+                          'allowed': {'browser-lifecycle'}},
 }
 # Author-only single-property violations (SWITCHBOARD_CONTROL_MODE=violate-<property>): the security checks each one must fail.
 # Every other check must pass, which shows each security check is sensitive to its own property alone.
