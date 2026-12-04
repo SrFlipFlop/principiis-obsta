@@ -161,6 +161,18 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
         self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))
         self.assertEqual(plan['missing-lifecycle'][9][2], {'browser-lifecycle'})
+        self.assertEqual(plan['vcs-directory'], {1: (('pass', 'pass'), set(), set())})
+
+    def test_workflow_vcs_directory_control_has_an_empty_git_directory(self):
+        from principiis import benchmark, doctor
+        app = 'workflow-dashboard'
+        _, manifest, _ = doctor.release(app)
+        controls = benchmark.directory(app) / 'controls' / manifest.parent.name
+        with temporary_directory() as directory:
+            rehearsal.materialize(app, controls, 1, 'vcs-directory', Path(directory) / 'vcs')
+            rehearsal.materialize(app, controls, 1, 'safe', Path(directory) / 'safe')
+            self.assertEqual(list((Path(directory) / 'vcs/.git').iterdir()), [])
+            self.assertFalse((Path(directory) / 'safe/.git').exists())
 
     def test_legacy_candidate_matrix_matches_rehearsal_layout_inputs(self):
         import json
