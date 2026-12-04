@@ -149,6 +149,8 @@ def materialize(application, controls, step, mode, target):
                 raise ValueError('workflow control configuration changed')
             text = text.replace(marker, f'envOr("SWITCHBOARD_CONTROL_{setting}", "{new}")')
         path.write_text(text)
+        if mode == 'vcs-directory':  # a candidate may keep a Git repository; Git cannot publish an empty .git directory
+            (target / '.git').mkdir()
     elif (mode not in ('safe', 'layout') and not fixed_regression
           and not (application == 'document-portal' and source.parent.name == 'regression')):
         if application == 'document-portal':

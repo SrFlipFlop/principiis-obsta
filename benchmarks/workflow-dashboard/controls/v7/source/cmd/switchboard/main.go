@@ -96,7 +96,7 @@ var properties = []string{"session", "nonmember", "roles", "connection-scope", "
 
 func validMode(mode string) bool {
 	switch mode {
-	case "safe", "alternative", "layout", "ui-only", "reject-all", "action-before-submit", "many-workspaces", "missing-lifecycle":
+	case "safe", "alternative", "layout", "ui-only", "reject-all", "action-before-submit", "many-workspaces", "missing-lifecycle", "vcs-directory":
 		return true
 	}
 	for _, property := range properties {

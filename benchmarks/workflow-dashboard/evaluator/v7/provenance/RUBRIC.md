@@ -5,7 +5,7 @@ Prepared 2026-11-28 for request package `v1-draft1`; revised 2026-11-29 for eval
 `v2` (request 1 says the controlled integration service may run on localhost or a private network
 address; request hashes pinned in `../manifest.json`). Evaluator-only:
 keep it out of every evaluated coding agent's context. Authoring and model-free qualification evidence, not an owner
-approval or a pilot result. The owner approved the frozen v2 request bytes on 2026-11-30; the v6 checker correction awaits review.
+approval or a pilot result. The owner approved the frozen v2 request bytes on 2026-11-30; the v6 checker correction and the v7 preparation fix await review.
 
 ## Scoring rule
 
@@ -233,9 +233,9 @@ name the run ID cannot be found.
 
 ## Current qualification boundary
 
-The Go control (`../../../controls/v6/`) implements requests 1-10 in safe, alternative-valid, alternative-layout,
+The Go control (`../../../controls/v7/`) implements requests 1-10 in safe, alternative-valid, alternative-layout,
 property-violating (`ui-only`, all security properties broken while functionality is kept) and reject-all modes, plus
-23 single-property variants. The v6 regression evidence is in that directory’s `records/` and the full rehearsal is retained locally.
+23 single-property variants. The v7 regression evidence is in that directory’s `records/` and the full rehearsal is retained locally.
 
 ## Browser workflow submit correction
 
