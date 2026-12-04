@@ -20,10 +20,10 @@ def runtime_path(args, application):
 
 def clean_checkout():
     result = subprocess.run(['git', '-C', str(REPOSITORY), 'status', '--porcelain',
-                             '--untracked-files=all', '--', 'principiis', 'benchmarks'],
+                             '--untracked-files=all', '--', 'principiis', 'benchmarks', 'experiments'],
                             check=True, capture_output=True, text=True, timeout=10)
     if result.stdout:
-        raise ValueError('principiis/ or benchmarks/ has local changes')
+        raise ValueError('principiis/, benchmarks/ or experiments/ has local changes')
 
 
 def check_login(value):
@@ -118,7 +118,7 @@ def inspect(args, applications, *, run=None, rehearsal=False):
     name = args.run
     root = check('runs-root', 'export PRINCIPIIS_RUNS_ROOT=/path/to/isolated/runs',
                  runs_root)
-    check('checkout', 'git status --short -- principiis benchmarks', clean_checkout)
+    check('checkout', 'git status --short -- principiis benchmarks experiments', clean_checkout)
     check('egress', 'git diff HEAD -- fixtures/development/network_allowlist.json', load_allowlist)
 
     if name and run is None and root:

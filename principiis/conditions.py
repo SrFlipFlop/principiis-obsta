@@ -1,10 +1,11 @@
 """Experiment conditions as data (#70).
 
-A condition is a directory `experiment_definitions/<id>/` holding:
+A condition is a directory `experiments/<id>/` at the repository root holding:
 
 - `condition.json`: `{"id": ..., "version": ...}` (optional `kind`, `description`);
 - `instruction.md` (optional): appended to the development prompt after the request;
-- `skills/` (optional): skill directories staged read-only for Codex, outside `/workspace`.
+- `skills/` (optional): skill directories staged read-only for Codex, outside `/workspace`;
+- `README.md` (optional): for humans only, never staged or hashed.
 
 Baseline is the empty condition: `condition.json` alone. Condition material must never
 contain hidden checks or future requests.
@@ -15,7 +16,7 @@ from pathlib import Path
 import re
 
 
-DEFINITIONS = Path(__file__).with_name('experiment_definitions')
+DEFINITIONS = Path(__file__).resolve().parents[1] / 'experiments'
 DEFINITION_KEYS = {'id', 'version', 'kind', 'description'}
 
 
@@ -32,6 +33,8 @@ def files(name, definitions=DEFINITIONS):
         if path.is_symlink() or not (path.is_dir() or path.is_file()):
             raise ValueError(f'condition file must be a regular file: {relative}')
         if path.is_file():
+            if relative == 'README.md':
+                continue
             if relative not in ('condition.json', 'instruction.md') and not relative.startswith('skills/'):
                 raise ValueError(f'unexpected condition file: {relative}')
             found[relative] = path.read_bytes()
