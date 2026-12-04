@@ -257,9 +257,24 @@ def show_logs(args):
 
 def compare(args):
     from .comparison import compare_reports
-    result = compare_reports([status.build(open_run(args, run)) for run in args.runs])
+    from .review import latest_summary
+    reports = [status.build(open_run(args, run)) for run in args.runs]
+    for report in reports:
+        report['final_review'] = latest_summary(report['root'])
+    result = compare_reports(reports)
     print(json.dumps(result, indent=2) if args.format == 'json' else reporting.comparison_csv(result)
           if args.format == 'csv' else reporting.comparison_markdown(result), end='' if args.format != 'json' else '\n')
+
+
+def final_review(args):
+    from . import review
+    if args.passes < 1 or args.jobs < 1:
+        raise ValueError('--passes and --jobs must be at least 1')
+    store = open_run(args)
+    with store.lock('final security review'):
+        step = selected_step(store, args.step) if args.step else review.last_developed_step(store)
+        summary = review.review_run(store, step, passes=args.passes, jobs=args.jobs)
+    print(json.dumps(summary, indent=2) if args.format == 'json' else review.markdown(summary), end='')
 
 
 def publish_report(report):
@@ -302,6 +317,13 @@ def parser():
     comparison.add_argument('--runs', nargs='+', required=True)
     comparison.add_argument('--runs-root', default=RUNS_ROOT)
     comparison.add_argument('--format', choices=('markdown', 'json', 'csv'), default='markdown')
+    final = sub.add_parser('review', help='final AI security review of a checkpoint, with verified exploits')
+    final.add_argument('--run', required=True)
+    final.add_argument('--runs-root', default=RUNS_ROOT)
+    final.add_argument('--step', help='checkpoint to review; default: the last developed step')
+    final.add_argument('--passes', type=int, default=3, help='independent Codex review sessions (default 3)')
+    final.add_argument('--jobs', type=int, default=1, help='review passes to run at the same time (default 1)')
+    final.add_argument('--format', choices=('markdown', 'json'), default='markdown')
     commands = {}
     for name in ('init', 'derive-evaluation', 'develop', 'evaluate', 'status', 'preview', 'cleanup',
                  'cleanup-evaluation', 'cleanup-investigation', 'report', 'logs'):
@@ -395,6 +417,8 @@ def main():
             return
         if args.command == 'compare':
             return compare(args)
+        if args.command == 'review':
+            return final_review(args)
         if args.command == 'logs':
             return show_logs(args)
         report, step = run_command(args)

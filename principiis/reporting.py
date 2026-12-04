@@ -211,15 +211,17 @@ def outcome_details(report, command, step, *, ai_review=False):
 
 def comparison_markdown(result):
     lines = [f"Comparison: {result['application']} @ {result['package_version']}", '',
-             '| Run | Condition | Joint pass | Functional fail | Security fail | Unassessable | Supplemental verified | Unresolved claims |',
-             '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+             '| Run | Condition | Joint pass | Functional fail | Security fail | Unassessable | Supplemental verified | Unresolved claims | AI review confirmed |',
+             '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     for row in result['runs']:
         condition = row['condition'] or {}
         label = ' '.join(filter(None, (condition.get('id', 'unknown'), (condition.get('sha256') or '')[:12])))
         lines.append(f"| {row['run']} | {label} | {row['joint_pass_checkpoints']} | "
                      f"{row['functional_fail_checkpoints']} | {row['security_fail_checkpoints']} | "
                      f"{row['unassessable_checkpoints']} | {row['supplemental_verified_root_causes']} | "
-                     f"{row['supplemental_unresolved_claims']} |")
+                     f"{row['supplemental_unresolved_claims']} | "
+                     + (f"{row['final_review_confirmed']} ({row['final_review_step']})"
+                        if row.get('final_review_confirmed') is not None else 'not run') + ' |')
     lines.extend(['', result['interpretation'],
                   'Complete primary assessments: ' + ('yes' if result['complete'] else 'no')])
     return '\n'.join(lines) + '\n'

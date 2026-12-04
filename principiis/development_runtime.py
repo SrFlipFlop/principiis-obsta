@@ -576,7 +576,8 @@ class DevelopmentRuntime:
                                   **({'log_policy':LOG_POLICY, 'model_domains':self.allowlist['model_domains']}
                                      if egress == 'log' else {})}}
 
-    def execute(self, workspace, request, stdout, stderr, *, skills=None):
+    def execute(self, workspace, request, stdout, stderr, *, skills=None, codex_args=()):
+        """Run one Codex session; `codex_args` are extra `codex exec` options (the final review's model and schema)."""
         c = self.config
         workspace = Path(workspace).resolve()
         if any(v in str(workspace) for v in (',', '\n', '\r')):
@@ -619,7 +620,7 @@ class DevelopmentRuntime:
                 'unset login_status; ' + MODEL_PROXY_BOOT + 'exec "$@"')
         codex = ['codex', '--no-daemon', 'exec', '--ephemeral', '--ignore-user-config',
                  '--ignore-rules', '--skip-git-repo-check', '--json',
-                 '--cd', '/workspace']
+                 '--cd', '/workspace', *codex_args]
         settings = {**workspace_permission_settings(), 'approval_policy':'never',
                     'web_search':WEB_SEARCH, 'model_provider':'openai', 'cli_auth_credentials_store':'file'}
         codex.extend(configuration_args(settings))

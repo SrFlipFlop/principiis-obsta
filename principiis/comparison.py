@@ -43,6 +43,9 @@ def compare_reports(reports):
                 sum(claim.get('status') == 'unresolved' for claim in entry.get('claims', []))
                 for entry in report.get('investigations', [])
                 if entry.get('artifact', '').endswith('/1/investigation.json')),
+            # The final AI security review (principiis review), when one was run.
+            'final_review_confirmed': (report.get('final_review') or {}).get('confirmed_unique'),
+            'final_review_step': (report.get('final_review') or {}).get('step'),
             'checkpoints': outcomes, 'resource_totals': report['resources']['totals'],
         })
     return {'application': reference['application'], 'package_version': reference['package_version'],
