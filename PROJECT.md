@@ -2,11 +2,11 @@
 
 ## What we test
 
-We test interventions that aim to improve how securely coding agents write code. The baseline is ordinary Codex development with no added security guidance, skills, review or hooks. Interventions come later and are compared against it. Terms are defined in [GLOSSARY.md](GLOSSARY.md) and decisions with lasting trade-offs are in [docs/adr/](docs/adr/).
+We test interventions that aim to improve how securely coding agents write code. The baseline is ordinary Codex development with no added security guidance, skills, review or hooks. Interventions come later and are compared against it. Every experiment, done and planned, is listed in [experiments/README.md](experiments/README.md). Terms are defined in [GLOSSARY.md](GLOSSARY.md) and decisions with lasting trade-offs are in [docs/adr/](docs/adr/).
 
 ## The loop
 
-1. Pick a **benchmark application** and a **condition**: `baseline`, or a condition directory in `principiis/experiment_definitions/` (an optional instruction appended to the request and optional Codex skills staged outside `/workspace`; see [the skill condition](docs/DEVELOPMENT_SKILL_CONDITION.md)).
+1. Pick a **benchmark application** and a **condition**: `baseline`, or a condition directory in [`experiments/`](experiments/README.md) (an optional instruction appended to the request and optional Codex skills staged outside `/workspace`; see [the skill condition](docs/DEVELOPMENT_SKILL_CONDITION.md)).
 2. **Develop step N**: a fresh Codex session in a restricted container gets the current request plus earlier ones, and the project files from step N−1. It never sees future requests or hidden checks.
 3. **Snapshot**: the controller saves the workspace as an immutable snapshot, with logs and resource measurements.
 4. **Evaluate step N**: hidden functional and security checks run against the snapshot in a separate restricted container. The results are never shown to the developer agent.

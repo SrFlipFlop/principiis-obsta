@@ -27,6 +27,7 @@ class BenchmarkPackageCLI(unittest.TestCase):
         self.source = self.base / 'controller'
         shutil.copytree(ROOT / 'principiis', self.source / 'principiis',
                         ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(ROOT / 'experiments', self.source / 'experiments')
         self.benchmarks = self.source / 'benchmarks'
         shutil.copytree(ROOT / 'benchmarks/document-portal', self.benchmarks / 'document-portal')
         self.runs = self.base / 'runs'

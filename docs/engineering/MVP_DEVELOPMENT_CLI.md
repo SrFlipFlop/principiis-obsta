@@ -174,12 +174,13 @@ unbound; these development observations do not supply primary scores.
 
 ## Conditions
 
-A condition is a directory `principiis/experiment_definitions/<id>/`:
+A condition is a directory `experiments/<id>/` ([index](../../experiments/README.md)):
 `condition.json` (`id`, `version`), an optional `instruction.md` appended to the
 development prompt after the request text, and an optional `skills/` directory
 that the development runtime mounts read-only at `/home/developer/.agents/skills`,
 where Codex discovers user skills. Baseline is `condition.json` alone, so its
-invocation is unchanged. `init --condition ID` freezes the files into the run
+invocation is unchanged. A `README.md` in the directory is for humans: it is
+neither staged nor hashed. `init --condition ID` freezes the files into the run
 (`condition.json` and `condition/`) and records `{id, version, sha256}` in
 `sequence.json` and every development result; `compare` shows the id and hash.
 `batch --condition ID` names runs `<app>-<condition>-<evaluator version>`.

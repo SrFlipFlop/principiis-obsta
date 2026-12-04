@@ -82,6 +82,24 @@ class Conditions(unittest.TestCase):
         (definitions / 'demo/instruction.md').write_text('two\n')
         self.assertNotEqual(conditions.freeze('demo', definitions)[1]['sha256'], first)
 
+    def test_readme_is_for_humans_and_neither_staged_nor_hashed(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {'condition.json': '{"id": "demo", "version": "1"}\n',
+                                              'instruction.md': 'one\n'})
+        before = conditions.freeze('demo', definitions)
+        (definitions / 'demo/README.md').write_text('# Demo\nHypothesis and status.\n')
+        self.assertEqual(conditions.freeze('demo', definitions), before)
+
+    def test_experiments_live_in_the_top_level_folder_with_their_recorded_hashes(self):
+        self.assertEqual(conditions.DEFINITIONS, Path(__file__).resolve().parents[1] / 'experiments')
+        for name in ('baseline', 'plan-implement-verify'):
+            self.assertTrue((conditions.DEFINITIONS / name / 'README.md').is_file())
+        # Hashes recorded by the 2026-12 runs; condition bytes must not change.
+        self.assertEqual(conditions.freeze('plan-implement-verify')[1]['sha256'],
+                         '14131909c5a576c05e6f1fb36514df7e341b67c9d24901bc57d97da973c99ec8')
+        self.assertEqual(conditions.freeze('baseline')[1]['sha256'],
+                         '809af31d45966b2cf4221c07ebbc8c668c1872914ab646dbc787de1f81aece93')
+
     def test_unexpected_files_and_mismatched_ids_are_refused(self):
         definitions = self.base / 'definitions'
         write_condition(definitions, 'demo', {'condition.json': '{"id": "demo", "version": "1"}\n',
