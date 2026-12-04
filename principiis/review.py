@@ -26,6 +26,10 @@ LANGUAGES = {'python': ('python3', 'exploit.py'), 'node': ('node', 'exploit.js')
 FIELDS = ('title', 'vulnerability_class', 'endpoint', 'file', 'explanation', 'setup_commands',
           'exploit_language', 'exploit_script')
 SCHEMA_NAME = '.po-review-schema.json'
+# The owner's cyber access needs this model and access program; the reviewer always uses both.
+REVIEWER_MODEL = 'gpt-6-sol'
+CYBER_ACCESS_PROGRAM = 'daybreak_blue'
+REVIEWER_ARGS = ['-m', REVIEWER_MODEL, '--cyber-access-program', CYBER_ACCESS_PROGRAM]
 SCHEMA = {
     'type': 'object', 'additionalProperties': False, 'required': ['findings'],
     'properties': {'findings': {'type': 'array', 'items': {
@@ -277,6 +281,7 @@ def review_step(snapshot, request_text, output, *, passes, condition_id, reviewe
                          for record in records],
         'preparation': preparation,
         'codex': {'version': codex.get('version') or 'unknown', 'model': codex.get('model') or 'unknown',
+                  'cyber_access_program': codex.get('cyber_access_program') or 'unknown',
                   'reasoning_effort': codex.get('reasoning_effort') or 'unknown',
                   'settings': codex.get('settings') or 'unknown'},
         'verification_mode': 'one prepared copy; a fresh application instance and data directory per exploit',
@@ -306,7 +311,9 @@ class CodexReviewer:
         runtime = DevelopmentRuntime(self.runtime_config, directory, self.snapshot)
         with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
             evidence = runtime.execute(workspace, prompt, stdout, stderr,
-                                       codex_args=['--output-schema', '/workspace/' + SCHEMA_NAME])
+                                       codex_args=[*REVIEWER_ARGS, '--output-schema', '/workspace/' + SCHEMA_NAME])
+        evidence['codex'] = dict(evidence.get('codex') or {}, requested_model=REVIEWER_MODEL, model=REVIEWER_MODEL,
+                                 cyber_access_program=CYBER_ACCESS_PROGRAM)
         evidence['tokens'] = token_usage(directory / 'codex.stdout')
         write_json(directory / 'codex-evidence.json', evidence)
         if evidence.get('cleanup_error'):

@@ -48,9 +48,11 @@ class ConditionCLI(unittest.TestCase):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             root = base / 'runs/first'
+            from principiis import conditions
             from principiis.run_store import RunStore
             store = RunStore.open(root)
-            self.assertEqual(store.sequence['condition'], {'id': 'baseline', 'version': '1'})
+            self.assertEqual(store.sequence['condition'], conditions.freeze('baseline')[1])
+            self.assertFalse((root / 'condition').exists())
             self.assertEqual(store.frozen('condition.json')['kind'], 'ordinary')
             self.assertEqual(store.configuration['investigation'], 'final')
             (root / 'condition.json').write_text('{}')
@@ -59,6 +61,29 @@ class ConditionCLI(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertNotEqual(status.returncode, 0)
             self.assertIn('saved development configuration changed', status.stderr)
+
+    def test_init_freezes_the_skill_condition_with_its_hash(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            auth = base / 'auth.json'
+            auth.write_text('test')
+            runtime = base / 'runtime.json'
+            runtime.write_text(json.dumps({
+                'version': '1', 'docker': '/usr/bin/true',
+                'image': 'sha256:' + 'a' * 64, 'auth_file': str(auth),
+                'clean_runtime_review': 'test initialization only',
+            }))
+            result = subprocess.run([sys.executable, '-m', 'principiis', 'init', '--run', 'skill',
+                                     '--runs-root', str(base / 'runs'), '--application', 'document-portal',
+                                     '--runtime-config', str(runtime), '--condition', 'plan-implement-verify',
+                                     '--steps', '1'], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            from principiis import conditions
+            from principiis.run_store import RunStore
+            store = RunStore.open(base / 'runs/skill')
+            self.assertEqual(store.sequence['condition'], conditions.freeze('plan-implement-verify')[1])
+            self.assertTrue((store.root / 'condition/skills/plan-implement-verify/SKILL.md').is_file())
+            self.assertIn('condition/instruction.md', store.configuration['frozen_files'])
 
     def test_init_binds_available_qualified_evaluator_and_rejects_bad_manifest(self):
         manifest = ROOT / 'benchmarks/document-portal/evaluator/v2/manifest.json'

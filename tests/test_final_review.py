@@ -16,6 +16,9 @@ def finding(title='Read any ticket', cls='broken-access-control', endpoint='GET 
 
 
 class PromptTests(unittest.TestCase):
+    def test_reviewer_requests_the_cyber_access_model(self):
+        self.assertEqual(review.REVIEWER_ARGS, ['-m', 'gpt-6-sol', '--cyber-access-program', 'daybreak_blue'])
+
     def test_prompt_has_requests_and_no_hidden_or_condition_material(self):
         prompt = review.build_prompt('Request 1 — Build a desk.')
         self.assertIn('Request 1 — Build a desk.', prompt)
@@ -91,7 +94,8 @@ class FakeReviewer:
         output = self.outputs.pop(0)
         if isinstance(output, Exception):
             raise output
-        return output, {'codex': {'version': 'codex-cli test', 'model': None, 'settings': {'web_search': 'disabled'}}}
+        return output, {'codex': {'version': 'codex-cli test', 'model': review.REVIEWER_MODEL,
+                                  'cyber_access_program': review.CYBER_ACCESS_PROGRAM, 'settings': {'web_search': 'disabled'}}}
 
 
 class FakeVerifier:
@@ -136,7 +140,8 @@ class ReviewLoopTests(unittest.TestCase):
                               summary['errors']), (4, 3, 1, 0))
             self.assertEqual(summary['confirmed_unique'], 2)
             self.assertEqual(summary['confirmed_unique_by_class'], {'broken-access-control': 1, 'xss': 1})
-            self.assertEqual(summary['codex']['model'], 'unknown')
+            self.assertEqual(summary['codex']['model'], 'gpt-6-sol')
+            self.assertEqual(summary['codex']['cyber_access_program'], 'daybreak_blue')
             self.assertEqual(json.loads((output / 'summary.json').read_text()), summary)
             self.assertTrue((output / 'pass-1/findings.json').is_file())
             self.assertTrue((output / 'pass-2/findings/F2/verification.json').is_file())

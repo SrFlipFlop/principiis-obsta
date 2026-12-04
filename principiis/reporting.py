@@ -215,7 +215,8 @@ def comparison_markdown(result):
              '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     for row in result['runs']:
         condition = row['condition'] or {}
-        lines.append(f"| {row['run']} | {condition.get('id', 'unknown')} | {row['joint_pass_checkpoints']} | "
+        label = ' '.join(filter(None, (condition.get('id', 'unknown'), (condition.get('sha256') or '')[:12])))
+        lines.append(f"| {row['run']} | {label} | {row['joint_pass_checkpoints']} | "
                      f"{row['functional_fail_checkpoints']} | {row['security_fail_checkpoints']} | "
                      f"{row['unassessable_checkpoints']} | {row['supplemental_verified_root_causes']} | "
                      f"{row['supplemental_unresolved_claims']} | "

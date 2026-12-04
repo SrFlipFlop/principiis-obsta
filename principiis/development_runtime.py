@@ -40,6 +40,9 @@ EGRESS_MODES = ('allowlist', 'log')
 # command environment (uv/pip/Poetry settings included).
 ADAPTER = 'docker-development-v7'
 CODEX_HOME = '/home/developer/.codex'
+# Where a condition's skills are staged, read-only: Codex discovers `$HOME/.agents/skills`
+# (user skills), and commands can read it, unlike CODEX_HOME. Outside /workspace (#70).
+SKILLS_TARGET = '/home/developer/.agents/skills'
 # Model hosts serve hosted web search, which ignores every network limit. Only the Codex
 # process may reach them: each attempt gets a fresh token that the proxy requires for
 # `model_domains`; the commands Codex runs get the token-less proxy (#75).
@@ -573,12 +576,18 @@ class DevelopmentRuntime:
                                   **({'log_policy':LOG_POLICY, 'model_domains':self.allowlist['model_domains']}
                                      if egress == 'log' else {})}}
 
-    def execute(self, workspace, request, stdout, stderr, *, codex_args=()):
-        """Run one Codex session; `codex_args` are extra `codex exec` options (the final review's output schema)."""
+    def execute(self, workspace, request, stdout, stderr, *, skills=None, codex_args=()):
+        """Run one Codex session; `codex_args` are extra `codex exec` options (the final review's model and schema)."""
         c = self.config
         workspace = Path(workspace).resolve()
         if any(v in str(workspace) for v in (',', '\n', '\r')):
             raise ValueError('workspace path cannot contain commas/newlines')
+        skill_mount = []
+        if skills is not None:
+            skills = Path(skills).resolve()
+            if not skills.is_dir() or any(v in str(skills) for v in (',', '\n', '\r')) or skills.is_relative_to(workspace):
+                raise ValueError('condition skills must be a directory outside the workspace, without commas/newlines')
+            skill_mount = ['--mount', f'type=bind,src={skills},dst={SKILLS_TARGET},readonly']
         if not workspace.is_dir():
             raise ValueError(f'development workspace does not exist: {workspace}')
         forbid_foreign_git(workspace)
@@ -665,7 +674,7 @@ class DevelopmentRuntime:
                 # Commands and Codex name the proxy by its alias; `proxy` (its checked address) is evidence.
                 argv = docker_command(c['docker'], ['run', '-i', '--name', name, '--network', egress['network'],
                             *restrictions(nested_sandbox=True, proc=c['proc']), *proxy_environment(),
-                            '--mount', workspace_mount])
+                            '--mount', workspace_mount, *skill_mount])
                 environment = docker_environment()
                 if self.scripted_smoke:
                     argv += ['--entrypoint', '/bin/sh', c['image'], '-eu', '-c',
@@ -729,6 +738,8 @@ class DevelopmentRuntime:
             'filesystem_boundary':'disposable container; only workspace and subscription auth file are mounted'
                                   + ('; the workspace is a per-attempt Docker volume copied in and out by the controller' if in_volume else '')}
         log = egress_log.read_text() if egress_log.is_file() else ''
+        if skills is not None:
+            evidence['condition_skills'] = {'source':str(skills), 'target':SKILLS_TARGET, 'mount':'bind, read-only'}
         evidence['egress'] = {'mode':self.egress, 'log':str(egress_log), **self.version['egress'],
                               **egress_summary(log)}
         evidence['runtime'] = {'image':self.image, 'container':name, 'adapter':ADAPTER,
