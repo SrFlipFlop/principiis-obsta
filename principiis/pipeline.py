@@ -1,7 +1,7 @@
 """Checkpoint pipeline: develop one step, then separately evaluate its snapshot.
 
 Both operations take their runtime as a dependency. A development runtime has
-`execute(workspace, request, stdout, stderr[, skills=directory]) -> evidence` and an optional
+`execute(workspace, request, stdout, stderr[, skills=directory][, reference=directory]) -> evidence` and an optional
 `snapshot_binding`; an evaluator has `verify(step)`, `run(candidate, output, step,
 stdout, stderr) -> evidence` (writing `output/assessment.json`) and `coverage(step)`.
 """
@@ -81,9 +81,8 @@ def develop(store, step, *, retry, runtime):
     try:
         with (attempt.directory / 'executor.stdout').open('w') as stdout, \
                 (attempt.directory / 'executor.stderr').open('w') as stderr:
-            # The condition's instruction follows the request; its skills are staged by the runtime.
-            instruction, skills = conditions.session(store.root)
-            options = {'skills': skills} if skills else {}
+            # The condition's instruction follows the request; its skills and reference files are staged by the runtime.
+            instruction, options = conditions.session(store.root)
             result['execution'] = runtime.execute(workspace, conditions.prompt(request, instruction),
                                                   stdout, stderr, **options)
     except (OSError, KeyboardInterrupt) as error:
