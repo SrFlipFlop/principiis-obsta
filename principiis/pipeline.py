@@ -84,8 +84,18 @@ def develop(store, step, *, retry, runtime):
             # The condition's instruction follows the request; its skills are staged by the runtime.
             instruction, skills = conditions.session(store.root)
             options = {'skills': skills} if skills else {}
-            result['execution'] = runtime.execute(workspace, conditions.prompt(request, instruction),
-                                                  stdout, stderr, **options)
+            prompt = conditions.prompt(request, instruction)
+            template = conditions.before_step(store.root)
+            model = None
+            if template is not None:
+                # C4 (#141): an independent agent sees the current step's request alone.
+                current = (store.root / task['request']).read_text()
+                model = before_step(attempt.directory / 'before-step', template, current, runtime, result)
+                prompt = prompt.rstrip('\n') + '\n\n' + model if model else None
+            if prompt is None:
+                result['execution'] = {'exit_status': None, 'error': 'before-step agent produced no message'}
+            else:
+                result['execution'] = runtime.execute(workspace, prompt, stdout, stderr, **options)
     except (OSError, KeyboardInterrupt) as error:
         result['execution'] = {'exit_status': None, 'error': str(error) or 'controller interrupted'}
     if result['execution']['exit_status'] == 0:
@@ -96,6 +106,27 @@ def develop(store, step, *, retry, runtime):
             result['snapshot_error'] = str(error)
     store.save_attempt(attempt, result, final=True)
     return result
+
+
+def before_step(directory, template, request, runtime, result):
+    """Run the condition's before-step agent in a fresh empty workspace under `directory`.
+
+    It gets the frozen template and `request` alone, with the developer's runtime, model and settings.
+    Its prompt, Codex output and final message stay in `directory`; returns the message ('' on failure).
+    """
+    from .resource import token_usage
+    from .review import final_message
+    workspace = directory / 'workspace'
+    workspace.mkdir(parents=True)
+    prompt = template.rstrip('\n') + '\n\n' + request
+    (directory / 'prompt.txt').write_text(prompt)
+    with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
+        evidence = runtime.execute(workspace, prompt, stdout, stderr)
+    message = final_message((directory / 'codex.stdout').read_text()).strip() if evidence.get('exit_status') == 0 else ''
+    (directory / 'final.txt').write_text(message)
+    result['before_step'] = {'execution': evidence, 'tokens': token_usage(directory / 'codex.stdout'),
+                             'prompt': 'before-step/prompt.txt', 'output': 'before-step/final.txt'}
+    return message
 
 
 def evaluate(store, step, *, rerun, evaluator):
