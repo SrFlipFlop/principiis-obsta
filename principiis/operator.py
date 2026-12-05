@@ -48,13 +48,12 @@ def initialize(args, *, rehearsal=False):
     condition_inputs, condition = conditions.freeze(args.condition)
     root = run_directory(args.runs_root, args.run)
     metadata = benchmark.load(args.application)
-    limit = benchmark.qualified_through(metadata)
+    # Every request the benchmark has; no evaluator qualification limits the steps (#132).
+    limit = metadata['steps']
     count = limit if args.steps is None else args.steps
     if not 1 <= count <= limit:
-        raise ValueError(f'{args.application} evaluator is qualified through step {limit}; choose --steps 1 to {limit}')
+        raise ValueError(f'{args.application} has {limit} requests; choose --steps 1 to {limit}')
     full_sequence = count == metadata['steps']
-    if full_sequence and not args.evaluator_manifest:
-        raise ValueError('a full-sequence run requires --evaluator-manifest during init')
     allow_draft = getattr(args, 'allow_draft', False)
     if full_sequence and not rehearsal:
         benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
@@ -74,7 +73,7 @@ def initialize(args, *, rehearsal=False):
               'sequence.json': (json.dumps(sequence, indent=2) + '\n').encode(), **requests}
     store = RunStore.create(root, configuration, inputs)
     try:
-        if args.evaluator_manifest:
+        if getattr(args, 'evaluator_manifest', None):
             from .assessment import bind
             bind(store, args.evaluator_manifest)
         return status.build(store)

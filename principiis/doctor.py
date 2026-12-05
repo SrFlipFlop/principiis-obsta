@@ -80,6 +80,14 @@ def qualification_evidence(metadata, manifest):
     return record
 
 
+def check_requests_current(store, metadata):
+    """The run still develops the published package's requests; no evaluator is involved."""
+    if (store.configuration.get('package_version') != metadata['version']
+            or any(metadata['files'].get(step['request']) !=
+                   store.configuration['frozen_files'][step['request']] for step in store.sequence['steps'])):
+        raise ValueError('run is stale: new run needed')
+
+
 def check_current(store, published):
     metadata, _, declaration = published
     bound = store.binding
@@ -138,10 +146,12 @@ def inspect(args, applications, *, run=None, rehearsal=False):
         def app_check(name, remediation, probe):
             return check(name, remediation, probe, application=application)
 
-        published = app_check('evaluator', 'git status --short -- benchmarks/' + application,
-                              lambda: release(application))
-        if published and not rehearsal:
-            metadata = published[0]
+        # Batch develops every request with no evaluator (#132); only `rehearse` still needs one.
+        published = (app_check('evaluator', 'git status --short -- benchmarks/' + application,
+                               lambda: release(application)) if rehearsal else None)
+        metadata = None if rehearsal else app_check('package', 'git status --short -- benchmarks/' + application,
+                                                    lambda: benchmark.load(application))
+        if metadata:
             allow_draft = getattr(args, 'allow_draft', False)
             def frozen_requests():
                 benchmark.require_frozen_package(metadata, allow_draft=allow_draft)
@@ -153,11 +163,11 @@ def inspect(args, applications, *, run=None, rehearsal=False):
 
             app_check('request-freeze', f'principiis doctor --application {application} --allow-draft',
                       frozen_requests)
-            app_check('qualification-evidence',
-                      f'principiis rehearse --application {application}',
-                      lambda: qualification_evidence(metadata, published[1]))
         path = runtime_path(args, application)
         if run and application == run.configuration['application']:
+            if metadata:
+                app_check('run-current', f'principiis doctor --application {application}',
+                          lambda: check_requests_current(run, metadata))
             if published:
                 app_check('run-current', f'principiis doctor --application {application}',
                           lambda: check_current(run, published))

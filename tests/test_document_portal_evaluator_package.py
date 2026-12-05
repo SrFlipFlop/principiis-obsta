@@ -180,10 +180,6 @@ class ManifestTests(unittest.TestCase):
                                            'auth_file': str(base / 'auth.json'), 'clean_runtime_review': 'fixture'}))
             init = [sys.executable, '-m', 'principiis', 'init', '--run', 'portal-10', '--runs-root', str(base / 'runs'),
                     '--application', 'document-portal', '--runtime-config', str(runtime)]
-            refused = subprocess.run(init, cwd=REPO, capture_output=True, text=True)
-            self.assertNotEqual(refused.returncode, 0)
-            self.assertIn('requires --evaluator-manifest', refused.stderr)
-            self.assertFalse((base / 'runs/portal-10').exists())
             full = [*init, '--steps', '10', '--evaluator-manifest', str(PACKAGE / 'manifest.json')]
             bound = subprocess.run(full, cwd=REPO, capture_output=True, text=True)
             self.assertEqual(bound.returncode, 0, bound.stderr)

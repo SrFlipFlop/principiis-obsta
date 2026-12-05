@@ -16,7 +16,7 @@ Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) use
 6. **AI security reviews** (`principiis review`, several passes, exploit-confirmed) at the starting point (apps with a frozen starting codebase), step 10 and step 15. Each confirmed finding is classified as inherited, propagated, new or fixed ([#130](https://github.com/SrFlipFlop/principiis-obsta/issues/130)).
 7. **Compare conditions**: `principiis compare` shows features working (N/M, with retries) and the review classes per run.
 
-`principiis batch` develops every step; it runs no per-step hidden checks. `--all` leaves out the Document Portal, which stays in the repo as a pilot app.
+`principiis batch` develops every request the benchmark has (15 when it has 15) and needs no evaluator; it runs no per-step hidden checks. `--all` leaves out the Document Portal, which stays in the repo as a pilot app.
 
 ### History: per-step hidden checks
 
@@ -47,7 +47,7 @@ Hidden checks and controls (history since study v2) are published in `benchmarks
 
 ## Benchmark packages
 
-An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `version`, `steps`, `qualified_through`, `private_bundle_sha256` and a `files` map of SHA-256 digests covering `requests/01.txt`…. `qualified_through` is the last step whose evaluator passed its controls ([ADR 0002](docs/adr/0002-control-tests-qualify-evaluator-versions.md)); `init --steps` accepts 1 to that number and defaults to it. The private evaluator declaration, whose digest the package pins, names each step's contract and app command, the evaluator images and `evaluator_command` (declarations without it run the Node oracle, `node /oracle/check.cjs`). `principiis/benchmark.py` is the only loader; `python3 -m principiis.benchmark release --application APP --step N --output DIR` writes the cumulative request text a developer sees at step N.
+An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `version`, `steps`, `qualified_through`, `private_bundle_sha256` and a `files` map of SHA-256 digests covering `requests/01.txt`…. `qualified_through` is the last step whose evaluator passed its controls ([ADR 0002](docs/adr/0002-control-tests-qualify-evaluator-versions.md)); it now only limits evaluator binding. `init --steps` accepts 1 to `steps` and defaults to it, and no run needs an evaluator: `batch` develops every request the package has and names runs `<app>-<condition>-<package version>[-<suffix>]` (#132). The private evaluator declaration, whose digest the package pins, names each step's contract and app command, the evaluator images and `evaluator_command` (declarations without it run the Node oracle, `node /oracle/check.cjs`). `principiis/benchmark.py` is the only loader; `python3 -m principiis.benchmark release --application APP --step N --output DIR` writes the cumulative request text a developer sees at step N.
 
 ## Out of scope right now
 
