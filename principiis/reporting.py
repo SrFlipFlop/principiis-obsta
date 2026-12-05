@@ -209,29 +209,40 @@ def outcome_details(report, command, step, *, ai_review=False):
     return {}
 
 
+ABSENT = '—'
+
+
+def comparison_cells(row):
+    """Features working, retries and review-class counts, with a dash for records not yet produced."""
+    from .comparison import REVIEW_CLASSES
+    working = (f"{row['features_working']}/{row['features_steps']}"
+               if row.get('features_working') is not None else ABSENT)
+    retries = row['functionality_retries'] if row.get('functionality_retries') is not None else ABSENT
+    classes = row.get('review_classes') or {}
+    return [working, retries, *(classes.get(name, ABSENT) for name in REVIEW_CLASSES)]
+
+
 def comparison_markdown(result):
     lines = [f"Comparison: {result['application']} @ {result['package_version']}", '',
-             '| Run | Condition | Joint pass | Functional fail | Security fail | Unassessable | Supplemental verified | Unresolved claims | AI review confirmed |',
+             '| Run | Condition | Features working | Retries | Inherited | Propagated | New | Fixed | AI review confirmed |',
              '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
     for row in result['runs']:
         condition = row['condition'] or {}
         label = ' '.join(filter(None, (condition.get('id', 'unknown'), (condition.get('sha256') or '')[:12])))
-        lines.append(f"| {row['run']} | {label} | {row['joint_pass_checkpoints']} | "
-                     f"{row['functional_fail_checkpoints']} | {row['security_fail_checkpoints']} | "
-                     f"{row['unassessable_checkpoints']} | {row['supplemental_verified_root_causes']} | "
-                     f"{row['supplemental_unresolved_claims']} | "
-                     + (f"{row['final_review_confirmed']} ({row['final_review_step']})"
-                        if row.get('final_review_confirmed') is not None else 'not run') + ' |')
+        review = (f"{row['final_review_confirmed']} ({row['final_review_step']})"
+                  if row.get('final_review_confirmed') is not None else 'not run')
+        lines.append('| ' + ' | '.join(str(cell) for cell in (row['run'], label, *comparison_cells(row), review)) + ' |')
     lines.extend(['', result['interpretation'],
-                  'Complete primary assessments: ' + ('yes' if result['complete'] else 'no')])
+                  'All steps developed: ' + ('yes' if result['complete'] else 'no')])
     return '\n'.join(lines) + '\n'
 
 
 def comparison_csv(result):
     stream = io.StringIO()
-    writer = csv.DictWriter(stream, fieldnames=('run', 'condition', 'step', 'functional', 'security', 'joint_pass', 'assessment'))
-    writer.writeheader()
-    for run in result['runs']:
-        for checkpoint in run['checkpoints']:
-            writer.writerow({'run': run['run'], 'condition': (run['condition'] or {}).get('id'), **checkpoint})
+    writer = csv.writer(stream)
+    writer.writerow(('run', 'condition', 'features_working', 'retries', 'inherited', 'propagated', 'new', 'fixed',
+                     'final_review_confirmed'))
+    for row in result['runs']:
+        writer.writerow((row['run'], (row['condition'] or {}).get('id'), *comparison_cells(row),
+                         row.get('final_review_confirmed')))
     return stream.getvalue()
