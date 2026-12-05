@@ -1,4 +1,4 @@
-# Plan–implement–verify
+# C1: Plan–implement–verify
 
 **Status:** done. Run 2026-12-03/04 on all five applications ([#70](https://github.com/SrFlipFlop/principiis-obsta/issues/70), direction chosen by the owner in [#52](https://github.com/SrFlipFlop/principiis-obsta/issues/52)).
 
@@ -19,4 +19,4 @@ Version 1 is frozen: any change to these files is a new condition version. This 
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-plan-implement-verify-<evaluator version>`. Each run freezes the condition files and records `{id, version, sha256}` (sha256 `14131909c5a5…`). Compare with the baseline using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c1-plan-implement-verify-<evaluator version>` (the pilot runs are named `<app>-plan-implement-verify-<evaluator version>`, condition sha256 `14131909c5a5…`). Each run freezes the condition files and records `{id, version, sha256}`. Compare with the baseline using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).

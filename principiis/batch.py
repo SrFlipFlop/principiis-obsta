@@ -69,7 +69,7 @@ def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
 
 
 def run_application(args, application, root, preflight, *, interrupted=lambda: False):
-    args = argparse.Namespace(**{'condition': 'baseline', **vars(args), 'run': root.name})
+    args = argparse.Namespace(**{'condition': 'c0-baseline', **vars(args), 'run': root.name})
     if root.exists():
         store = RunStore.open(root, run_name=root.name)
         if (store.configuration['run_mode'] != 'qualification' or store.configuration.get('scripted_smoke')
@@ -110,7 +110,7 @@ def main(args):
             name = None
             try:
                 _, _, manifest = doctor.release(application)
-                name = run_name(application, getattr(args, 'condition', 'baseline'), manifest['version'], args.run_suffix)
+                name = run_name(application, getattr(args, 'condition', 'c0-baseline'), manifest['version'], args.run_suffix)
                 root = run_directory(args.runs_root, name)
                 selected = [check for check in preflight if check['application'] in (None, application)]
                 result = run_application(args, application, root, selected, interrupted=lambda: interrupted)

@@ -45,9 +45,9 @@ class Conditions(unittest.TestCase):
         self.base = Path(directory.name)
 
     def test_baseline_is_the_empty_condition(self):
-        inputs, record = conditions.freeze('baseline')
+        inputs, record = conditions.freeze('c0-baseline')
         self.assertEqual(list(inputs), ['condition.json'])
-        self.assertEqual((record['id'], record['version']), ('baseline', '1'))
+        self.assertEqual((record['id'], record['version']), ('c0-baseline', '1'))
         self.assertRegex(record['sha256'], r'^[0-9a-f]{64}$')
 
     def test_a_test_condition_delivers_its_instruction_and_staged_skill_to_the_runtime(self):
@@ -67,7 +67,7 @@ class Conditions(unittest.TestCase):
         self.assertEqual((attempt / 'request.txt').read_text(), 'Build the app.')
 
     def test_baseline_session_gets_the_request_alone_and_no_staged_files(self):
-        inputs, record = conditions.freeze('baseline')
+        inputs, record = conditions.freeze('c0-baseline')
         store = make_run(self.base / 'run', inputs, record)
         runtime = RecordingRuntime()
         result = pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
@@ -90,15 +90,14 @@ class Conditions(unittest.TestCase):
         (definitions / 'demo/README.md').write_text('# Demo\nHypothesis and status.\n')
         self.assertEqual(conditions.freeze('demo', definitions), before)
 
-    def test_experiments_live_in_the_top_level_folder_with_their_recorded_hashes(self):
+    def test_experiments_live_in_the_top_level_folder_under_their_study_ids(self):
         self.assertEqual(conditions.DEFINITIONS, Path(__file__).resolve().parents[1] / 'experiments')
-        for name in ('baseline', 'plan-implement-verify'):
+        for name in ('c0-baseline', 'c1-plan-implement-verify'):
             self.assertTrue((conditions.DEFINITIONS / name / 'README.md').is_file())
-        # Hashes recorded by the 2026-12 runs; condition bytes must not change.
-        self.assertEqual(conditions.freeze('plan-implement-verify')[1]['sha256'],
-                         '14131909c5a576c05e6f1fb36514df7e341b67c9d24901bc57d97da973c99ec8')
-        self.assertEqual(conditions.freeze('baseline')[1]['sha256'],
-                         '809af31d45966b2cf4221c07ebbc8c668c1872914ab646dbc787de1f81aece93')
+            self.assertEqual(conditions.freeze(name)[1]['id'], name)
+        # The pilot runs keep their old names; the old folders are gone.
+        for name in ('baseline', 'plan-implement-verify'):
+            self.assertFalse((conditions.DEFINITIONS / name).exists())
 
     def test_unexpected_files_and_mismatched_ids_are_refused(self):
         definitions = self.base / 'definitions'
@@ -113,7 +112,7 @@ class Conditions(unittest.TestCase):
             conditions.freeze('missing', definitions)
 
     def test_plan_implement_verify_stages_one_skill_and_its_invocation(self):
-        inputs, record = conditions.freeze('plan-implement-verify')
+        inputs, record = conditions.freeze('c1-plan-implement-verify')
         self.assertEqual(sorted(inputs), ['condition.json', 'condition/instruction.md',
                                           'condition/skills/plan-implement-verify/SKILL.md'])
         skill = inputs['condition/skills/plan-implement-verify/SKILL.md'].decode()

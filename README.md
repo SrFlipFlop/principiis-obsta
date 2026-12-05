@@ -37,7 +37,7 @@ mkdir -p -m 700 "$PRINCIPIIS_RUNS_ROOT"
 export RUN=portal-three-step-02
 
 principiis init --run "$RUN" --application document-portal --steps 3 \
-  --condition baseline --investigation none \
+  --condition c0-baseline --investigation none \
   --runtime-config "$PWD/private/live/portal-40-20261117-8b873374/runtime.json" \
   --evaluator-manifest "$PWD/private/benchmarks/document-portal-v3/release-manifest-issue57b.json"
 principiis status --run "$RUN"
@@ -76,7 +76,7 @@ flowchart LR
 ```text
 export PRINCIPIIS_RUNS_ROOT=/operator/principiis-runs
 export RUN=portal-baseline-01
-principiis init --run "$RUN" --application document-portal --condition baseline --steps 10 \
+principiis init --run "$RUN" --application document-portal --condition c0-baseline --steps 10 \
   --investigation final --runtime-config /operator/config/development-runtime.json \
   --evaluator-manifest /operator/private/portal/release-manifest.json
 

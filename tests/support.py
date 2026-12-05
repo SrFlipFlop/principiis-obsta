@@ -39,7 +39,7 @@ def create_run(root, *, steps=3, runtime=None, application='document-portal', re
     from principiis.run_store import RunStore
     requests = requests or [f'request {number}' for number in range(1, steps + 1)]
     sequence = {'id': application, 'version': configuration.get('package_version', 'fixture'),
-                'condition': {'id': 'baseline', 'version': '1'},
+                'condition': {'id': 'c0-baseline', 'version': '1'},
                 'steps': [{'id': f'step-{number:02}', 'version': 'fixture', 'sequence_version': 'fixture',
                            'request': f'requests/{number:02}.txt'} for number in range(1, len(requests) + 1)]}
     inputs = {'runtime.json': json.dumps(runtime or {'image': 'sha256:' + 'a' * 64}).encode(),

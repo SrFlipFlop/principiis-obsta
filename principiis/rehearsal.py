@@ -211,7 +211,7 @@ def evaluate_controls(args, application, published, mode, run_name, expectations
     controls = benchmark.directory(application) / 'controls' / manifest.parent.name
     run_args = argparse.Namespace(**{**vars(args), 'run': run_name, 'application': application,
                                       'runtime_config': doctor.runtime_path(args, application),
-                                      'condition': 'baseline', 'steps': None, 'investigation': 'none',
+                                      'condition': 'c0-baseline', 'steps': None, 'investigation': 'none',
                                       'evaluator_manifest': manifest, 'evaluator_root': [], 'rerun': False})
     operator.initialize(run_args, rehearsal=True)
     for n, (expected, required, allowed) in expectations.items():

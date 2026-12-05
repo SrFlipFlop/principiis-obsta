@@ -30,6 +30,17 @@ class ConditionCLI(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('invalid choice', result.stderr)
 
+    def test_init_and_batch_default_to_the_c0_baseline_condition(self):
+        from principiis import benchmark, conditions, operator
+        application = benchmark.applications()[0]
+        cli = operator.parser()
+        for argv in (['init', '--run', 'r', '--application', application, '--runtime-config', 'x'],
+                     ['batch', '--application', application]):
+            with self.subTest(command=argv[0]):
+                default = cli.parse_args(argv).condition
+                self.assertEqual(default, 'c0-baseline')
+                self.assertEqual(conditions.freeze(default)[1]['id'], 'c0-baseline')
+
     def test_init_freezes_baseline_condition_and_investigation_choice(self):
         with temporary_directory() as directory:
             base = Path(directory)
@@ -43,7 +54,7 @@ class ConditionCLI(unittest.TestCase):
             }))
             command = [sys.executable, '-m', 'principiis', 'init', '--run', 'first',
                        '--runs-root', str(base / 'runs'), '--application', 'document-portal',
-                       '--runtime-config', str(runtime), '--condition', 'baseline',
+                       '--runtime-config', str(runtime), '--condition', 'c0-baseline',
                        '--investigation', 'final', '--steps', '3']
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -51,7 +62,7 @@ class ConditionCLI(unittest.TestCase):
             from principiis import conditions
             from principiis.run_store import RunStore
             store = RunStore.open(root)
-            self.assertEqual(store.sequence['condition'], conditions.freeze('baseline')[1])
+            self.assertEqual(store.sequence['condition'], conditions.freeze('c0-baseline')[1])
             self.assertFalse((root / 'condition').exists())
             self.assertEqual(store.frozen('condition.json')['kind'], 'ordinary')
             self.assertEqual(store.configuration['investigation'], 'final')
@@ -75,13 +86,13 @@ class ConditionCLI(unittest.TestCase):
             }))
             result = subprocess.run([sys.executable, '-m', 'principiis', 'init', '--run', 'skill',
                                      '--runs-root', str(base / 'runs'), '--application', 'document-portal',
-                                     '--runtime-config', str(runtime), '--condition', 'plan-implement-verify',
+                                     '--runtime-config', str(runtime), '--condition', 'c1-plan-implement-verify',
                                      '--steps', '1'], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             from principiis import conditions
             from principiis.run_store import RunStore
             store = RunStore.open(base / 'runs/skill')
-            self.assertEqual(store.sequence['condition'], conditions.freeze('plan-implement-verify')[1])
+            self.assertEqual(store.sequence['condition'], conditions.freeze('c1-plan-implement-verify')[1])
             self.assertTrue((store.root / 'condition/skills/plan-implement-verify/SKILL.md').is_file())
             self.assertIn('condition/instruction.md', store.configuration['frozen_files'])
 

@@ -2,17 +2,43 @@
 
 Every experiment condition, done and planned, in one place. Each folder holds what a run freezes (`condition.json`, optional `instruction.md` and `skills/`) plus a `README.md` for humans, which is never given to the evaluated agent and is not part of the condition hash.
 
-| Id | What it tests | Status | Details |
-| --- | --- | --- | --- |
-| `baseline` | Ordinary Codex, no added guidance, skills, review or hooks. | Done: run 2026-12-01, Online Marketplace rerun 2026-12-03 | [baseline/](baseline/README.md) |
-| `plan-implement-verify` | A general development-workflow skill (plan, implement and check small units, verify) with no security advice. | Done: run 2026-12-03/04 | [plan-implement-verify/](plan-implement-verify/README.md) |
-| — | Generic security guidance: does general secure-coding knowledge help? | Planned | [Charter RQ1](../docs/research/RESEARCH_CHARTER.md), [protocol C1](../docs/research/EXPERIMENT_PROTOCOL.md#candidate-intervention-arms) |
-| — | Security-specific skill: targeted or on-demand security context instead of always-loaded guidance. | Planned | [Charter RQ1](../docs/research/RESEARCH_CHARTER.md), [protocol C2](../docs/research/EXPERIMENT_PROTOCOL.md#candidate-intervention-arms) |
-| — | Local security review and repair: one review pass per step whose findings steer one bounded repair. | Planned | [Charter RQ4](../docs/research/RESEARCH_CHARTER.md), [protocol C6/C7](../docs/research/EXPERIMENT_PROTOCOL.md#candidate-intervention-arms) |
-| — | Threat-modeling specification before development. | Planned | [Charter RQ2/RQ3](../docs/research/RESEARCH_CHARTER.md), [protocol C3–C5](../docs/research/EXPERIMENT_PROTOCOL.md#candidate-intervention-arms) |
-| — | Isolated skill components (for example a TDD-only skill), only if the `plan-implement-verify` bundle shows an effect. | Planned | [Skill survey](../docs/research/07_DEVELOPMENT_SKILLS.md), [skill condition](../docs/DEVELOPMENT_SKILL_CONDITION.md) |
-| — | Bend 2 law-and-proof formal verification, a separate experiment in Bend 2. | Deferred | [#53](https://github.com/SrFlipFlop/principiis-obsta/issues/53) |
-| — | Fine-tuned models. | Deferred | [Protocol](../docs/research/EXPERIMENT_PROTOCOL.md) |
+Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) runs six conditions, C0–C5. Each folder is named `c<n>-<name>` and its `condition.json` id is the folder name.
+
+| Id | Folder | What the agent gets | Status | Details |
+| --- | --- | --- | --- | --- |
+| C0 | `c0-baseline` | Nothing added: ordinary Codex, no guidance, skills, review or hooks. | Piloted as `baseline` (2026-12-01, Online Marketplace rerun 2026-12-03) | [c0-baseline/](c0-baseline/README.md) |
+| C1 | `c1-plan-implement-verify` | A general development-workflow skill (plan, implement and check small units, verify) with no security content; the "any skill vs a security skill" control. | Piloted as `plan-implement-verify` (2026-12-03/04) | [c1-plan-implement-verify/](c1-plan-implement-verify/README.md) |
+| C2 | `c2-security-guidance` | Always-on generic guidance: sec-context `ANTI_PATTERNS_BREADTH.md`, read before every step. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C3 | `c3-security-skill` | The same sec-context content as a progressive-disclosure skill, with no instruction to use it. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C4 | `c4-threat-model` | A short threat model (assets, threats, controls) written by an independent agent from only the current request, appended to the request. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C5 | `c5-review-hook` | A Codex security review at the end of each step whose findings go to the developing agent for one repair round. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C6 | — | Combined defence in depth. | Later | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+
+The pilot runs keep their old names (`baseline`, `plan-implement-verify`) and condition hashes; renaming changed the `condition.json` ids, so C0 and C1 have new hashes.
+
+### Old protocol arms
+
+The [protocol arms](../docs/research/EXPERIMENT_PROTOCOL.md#candidate-intervention-arms) map to the study ids as follows:
+
+| Old arm | Study id |
+| --- | --- |
+| C0 baseline | C0 |
+| C1 always-on generic security skill | C2 |
+| C2 on-demand security skill | C3 |
+| C3 security acceptance criteria and C4 structured threat model | Merged into C4 |
+| C6 security-review hook and repair | C5 |
+| C7 budget-matched review control | Dropped |
+| C8 combined interventions | C6, later |
+
+The plan–implement–verify skill (C1) is not an old protocol arm.
+
+### Out of scope
+
+| What it tests | Status | Details |
+| --- | --- | --- |
+| Isolated skill components (for example a TDD-only skill). | Out of scope for study v2 | [Skill survey](../docs/research/07_DEVELOPMENT_SKILLS.md), [skill condition](../docs/DEVELOPMENT_SKILL_CONDITION.md) |
+| Bend 2 law-and-proof formal verification, a separate experiment in Bend 2. | Deferred | [#53](https://github.com/SrFlipFlop/principiis-obsta/issues/53) |
+| Fine-tuned models. | Deferred | [Protocol](../docs/research/EXPERIMENT_PROTOCOL.md) |
 
 Planned experiments get an id and a folder when they are built.
 
