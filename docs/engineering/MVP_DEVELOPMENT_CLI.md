@@ -198,12 +198,12 @@ Load missing pinned images from the operator's offline archives. Rebuilding a
 checker can produce a different image ID even with the same recipe. The
 evaluator pin requires the exact ID, so the preflight checks for that ID.
 
-Run `caffeinate principiis batch --all` on macOS to develop and evaluate each
-checkpoint in controller order. Use repeated `--application APP` to select
-specific applications. The run name includes the evaluator version. Use
+Run `caffeinate principiis batch --all` on macOS to develop every step in
+order. Batch no longer runs the per-step hidden checks (#128). `--all` leaves out
+the Document Portal; use repeated `--application APP` to select specific
+applications. The run name includes the evaluator version. Use
 `--run-suffix S` to start a separate run and repeat the same command to resume
-it. Batch tries development at most twice per checkpoint by default and stops
-before AI review. Retained cleanup is attempted before work resumes. Batch
+it. Batch tries development at most twice per checkpoint by default. Retained cleanup is attempted before work resumes. Batch
 writes a summary to `batch-<timestamp>.json` in the runs root.
 
 Qualification requires frozen requests. `doctor`, `batch` and full-sequence
