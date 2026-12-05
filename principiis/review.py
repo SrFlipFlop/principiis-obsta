@@ -489,16 +489,14 @@ def review_run(store, step, *, passes=3, jobs=1):
     checkpoint = store.completed(step)
     if checkpoint is None:
         raise ValueError('completed development checkpoint required for review')
-    if store.binding is None:
-        raise ValueError('bind an evaluator first: verification starts the app with its declared commands')
-    declaration = store.binding['declaration']
-    settings = declaration['steps'][step]
+    from .benchmark import app
+    settings = app(store.configuration['application'])
     config = load_config(store.root / 'runtime.json')
     return review_step(checkpoint.snapshot, store.request_text(store.step_ids.index(step)), store.root / 'review' / step,
                        passes=passes, condition_id=store.sequence['condition']['id'],
                        reviewer=CodexReviewer(store.root / 'runtime.json', checkpoint.snapshot),
-                       verifier=AppVerifier(config['docker'], declaration['runtime_image'], settings['app_command'],
-                                            settings.get('prepare_command'), checkpoint.snapshot),
+                       verifier=AppVerifier(config['docker'], config['image'], settings['app_command'],
+                                            settings['prepare_command'], checkpoint.snapshot),
                        run=store.configuration['run_name'], step=step, jobs=jobs)
 
 

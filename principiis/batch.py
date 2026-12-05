@@ -1,10 +1,11 @@
-"""Develop every step of a run. Per-step hidden checks no longer run (#128); the
-functionality evaluator and the AI reviews follow development."""
+"""Develop every step of a run: develop, functionality evaluator, at most one retry of a
+missing feature, next step (#129). Per-step hidden checks no longer run (#128); the AI
+reviews follow development."""
 import argparse
 from datetime import datetime, timezone
 import signal
 
-from . import benchmark, doctor, operator, status
+from . import benchmark, doctor, operator, pipeline, status
 from .jsonio import write_json
 from .run_store import RunStore, run_directory
 
@@ -34,7 +35,8 @@ def run_name(application, condition, version, suffix):
 def step_args(args, action, step):
     return argparse.Namespace(**{**vars(args), 'command': 'develop' if action == 'retry' else action,
                                  'step': step, 'retry': action == 'retry', 'rerun': False,
-                                 'ai_review': False, 'final': False, 'evaluator_root': [], 'verbose': False})
+                                 'ai_review': False, 'final': False, 'evaluator_root': [], 'verbose': False,
+                                 'functionality': True})
 
 
 def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
@@ -64,7 +66,10 @@ def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
                 return {'status': 'complete', 'developed': sum(c['completed'] for c in report['checkpoints'])}
             if action == 'retry':
                 checkpoint = next(c for c in report['checkpoints'] if c['id'] == step)
-                if checkpoint['attempts'] >= args.max_dev_attempts or checkpoint['failure_reason'] == 'codex_authentication':
+                # The functionality retry (#129) is part of the loop, not a failed development attempt.
+                functionality_retry = checkpoint['status'] == pipeline.FUNCTIONALITY_MISSING
+                if not functionality_retry and (checkpoint['attempts'] >= args.max_dev_attempts
+                                                or checkpoint['failure_reason'] == 'codex_authentication'):
                     return {'status': 'blocked', 'reason': f'{step}: {next_action["explanation"]}'
                             if checkpoint['failure_reason'] else f'{step}: batch development attempt limit reached'}
             if action not in ('develop', 'retry', *CLEANUP_ACTIONS):

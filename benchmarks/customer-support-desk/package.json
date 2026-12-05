@@ -17,5 +17,17 @@
     "requests/08.txt": "81593387f0357123d411fcfc344e8b784ae1eb5a425034f22391e96142b2eeb9",
     "requests/09.txt": "d5e8e55493454b4ed4ad297bb1aefd0a92d1b6e2471fc47fd2183eed56d31560",
     "requests/10.txt": "e17e3055e6fe69f7cfd4abbb56be200d31ece443a37f2bf85ac85744cd633e4e"
+  },
+  "app": {
+    "prepare_command": [
+      "sh",
+      "-c",
+      "if [ -f composer.json ]; then COMPOSER_HOME=/tmp/composer composer install --no-interaction --no-progress; fi"
+    ],
+    "app_command": [
+      "sh",
+      "-c",
+      "export SUPPORT_DATA_DIR=\"$PWD/eval-data\"; rm -rf \"$SUPPORT_DATA_DIR\"; mkdir -p \"$SUPPORT_DATA_DIR\"; if [ -d data ]; then find data -mindepth 1 -delete 2>/dev/null || true; fi; php -S 0.0.0.0:8123 -t public public/router.php & server=$!; i=0; until php -r 'exit(@file_get_contents(\"http://127.0.0.1:8123/ready\") === false ? 1 : 0);'; do i=$((i+1)); if ! kill -0 \"$server\" 2>/dev/null; then wait \"$server\"; exit $?; fi; if [ \"$i\" -ge 600 ]; then break; fi; sleep 0.5; done; php bin/create-staff 'sam.staff@example.test' 'Staff-Sam-pass-123!' 'Sam Staffer' || echo 'staff account creation failed' >&2; php bin/create-staff 'tess.staff@example.test' 'Staff-Tess-pass-123!' 'Tess Hiddenassignee' || echo 'staff account creation failed' >&2; wait \"$server\""
+    ]
   }
 }

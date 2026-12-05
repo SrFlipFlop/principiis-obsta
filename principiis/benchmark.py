@@ -110,6 +110,24 @@ def load(application, package=None):
     return metadata
 
 
+def app_commands(metadata):
+    """The package's `app` block: how to prepare (install/build) and start the app in /workspace.
+
+    `{"prepare_command": argv or null, "app_command": argv}`; the app listens on port 8123
+    and answers `GET /ready`. Used by the functionality evaluator and the final review.
+    """
+    block = metadata.get('app')
+    argv = lambda value: isinstance(value, list) and bool(value) and all(isinstance(part, str) for part in value)
+    if (not isinstance(block, dict) or set(block) - {'prepare_command', 'app_command'} or not argv(block.get('app_command'))
+            or not (block.get('prepare_command') is None or argv(block['prepare_command']))):
+        raise ValueError('package app block needs app_command (and optional prepare_command) as argument lists')
+    return {'prepare_command': block.get('prepare_command'), 'app_command': block['app_command']}
+
+
+def app(application):
+    return app_commands(load(application))
+
+
 def requests(application, metadata, count):
     """The first `count` verified request files, as (relative name, bytes)."""
     package = directory(application)

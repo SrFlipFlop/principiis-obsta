@@ -127,7 +127,15 @@ def develop(store, args):
         pipeline.check_develop(store, step, retry=args.retry)
         load_config(store.root / 'runtime.json')
         runtime = DevelopmentRuntime(store.root / 'runtime.json', store.development, store.root)
-        pipeline.develop(store, step, retry=args.retry, runtime=runtime)
+        functionality = None
+        if getattr(args, 'functionality', False):  # `principiis batch` (#129)
+            from .benchmark import app
+            from .functionality import CodexFunctionalityEvaluator
+            functionality = CodexFunctionalityEvaluator(store.root / 'runtime.json',
+                                                        app(store.configuration['application']))
+        # Post-step hooks (for example a condition's review/repair) go in `hooks=`; they run
+        # on the workspace before the snapshot, so before the functionality evaluator.
+        pipeline.develop(store, step, retry=args.retry, runtime=runtime, functionality=functionality)
     return status.build(store)
 
 

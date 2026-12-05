@@ -62,6 +62,25 @@ class Batch(unittest.TestCase):
         self.assertEqual(self.commands, [('develop', 'step-01'), ('develop', 'step-01'),
                                          ('develop', 'step-02'), ('develop', 'step-03')])
 
+    def test_batch_runs_the_functionality_evaluator_and_retries_a_missing_feature_once(self):
+        from test_functionality import FakeFunctionality
+        functionality = FakeFunctionality('missing', 'working', 'missing', 'missing')
+        self.args.max_dev_attempts = 1
+
+        def execute(args):
+            self.assertTrue(args.functionality)
+            self.commands.append((args.command, args.step, args.retry))
+            store = operator.open_run(args)
+            pipeline.develop(store, args.step, retry=args.retry, runtime=FixtureRuntime(store.root / 'runtime.json'),
+                             functionality=functionality)
+
+        self.assertEqual(batch.advance(self.args, execute=execute), {'status': 'complete', 'developed': 3})
+        self.assertEqual(self.commands, [('develop', 'step-01', False), ('develop', 'step-01', True),
+                                         ('develop', 'step-02', False), ('develop', 'step-02', True),
+                                         ('develop', 'step-03', False)])
+        summary = json.loads((self.root / 'run/functionality/summary.json').read_text())
+        self.assertEqual(summary, {'working': 2, 'steps': 3, 'retries': 2})
+
     def test_interruption_leaves_run_resumable(self):
         def interrupt(args):
             self.execute(args)
