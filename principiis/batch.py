@@ -37,7 +37,9 @@ def step_args(args, action, step):
                                  'ai_review': False, 'final': False, 'evaluator_root': [], 'verbose': False})
 
 
-def advance(args, *, execute=operator.run_command, interrupted=lambda: False):
+def advance(args, *, execute=None, interrupted=lambda: False):
+    execute = execute or operator.run_command
+
     def load():
         return status.build(operator.open_run(args))
 
@@ -85,10 +87,10 @@ def run_application(args, application, root, preflight, *, interrupted=lambda: F
     args = argparse.Namespace(**{'condition': 'c0-baseline', **vars(args), 'run': root.name})
     if root.exists():
         store = RunStore.open(root, run_name=root.name)
-        if (store.configuration['run_mode'] != 'qualification' or store.configuration.get('scripted_smoke')
+        if (store.configuration['run_mode'] == 'rehearsal' or store.configuration.get('scripted_smoke')
                 or store.configuration['application'] != application
                 or store.configuration['condition']['id'] != args.condition):
-            return {'status': 'blocked', 'reason': 'batch requires a qualification run for the selected application and condition'}
+            return {'status': 'blocked', 'reason': 'batch requires a development run for the selected application and condition'}
         checks = doctor.inspect(args, [application], run=store)
     else:
         checks = preflight
@@ -97,10 +99,9 @@ def run_application(args, application, root, preflight, *, interrupted=lambda: F
     if failed:
         return {'status': 'blocked', 'reason': '; '.join(failed)}
     if not root.exists():
-        _, manifest, _ = doctor.release(application)
         operator.initialize(argparse.Namespace(**{**vars(args), 'application': application,
                             'runtime_config': doctor.runtime_path(args, application), 'condition': args.condition,
-                            'steps': None, 'investigation': 'none', 'evaluator_manifest': manifest}))
+                            'steps': None, 'investigation': 'none', 'evaluator_manifest': None}))
     return advance(args, interrupted=interrupted)
 
 
@@ -122,8 +123,8 @@ def main(args):
         for application in applications:
             name = None
             try:
-                _, _, manifest = doctor.release(application)
-                name = run_name(application, getattr(args, 'condition', 'c0-baseline'), manifest['version'], args.run_suffix)
+                package = benchmark.load(application)
+                name = run_name(application, getattr(args, 'condition', 'c0-baseline'), package['version'], args.run_suffix)
                 root = run_directory(args.runs_root, name)
                 selected = [check for check in preflight if check['application'] in (None, application)]
                 result = run_application(args, application, root, selected, interrupted=lambda: interrupted)

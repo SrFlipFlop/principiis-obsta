@@ -28,9 +28,6 @@ def check_develop(store, step, *, retry):
         raise ValueError('evaluation rehearsal cannot launch development')
     if configuration.get('run_mode') == 'evaluation-derived':
         raise ValueError('evaluation-only derived run cannot launch development')
-    if configuration['run_mode'] == 'qualification':
-        if not store.binding:
-            raise ValueError('full-sequence qualification requires a qualified evaluator binding before development')
     index = next((i for i, other in enumerate(store.step_ids) if not store.completed(other)), None)
     if index is None or store.step_ids[index] != step:
         raise ValueError('select the next unfinished checkpoint')

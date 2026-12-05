@@ -114,35 +114,29 @@ class BenchmarkPackageCLI(unittest.TestCase):
         self.assertIn('start/app.py', json.loads((run / 'configuration.json').read_text())['frozen_files'])
         self.assertEqual([path.name for path in run.rglob('known-vulnerabilities.md')], [])
 
-    def test_step_count_is_bounded_by_the_qualified_evaluator(self):
+    def test_step_count_is_bounded_by_the_package_requests_not_the_evaluator(self):
         self.fixture_app(steps=12, qualified_through=11)
-        rejected = self.init('fixture-ledger', 'too-long', '--steps', '12', success=False)
-        self.assertIn('qualified through step 11', rejected.stderr)
+        rejected = self.init('fixture-ledger', 'too-long', '--steps', '13', success=False)
+        self.assertIn('has 12 requests', rejected.stderr)
         self.assertFalse((self.runs / 'too-long').exists())
-        self.init('fixture-ledger', 'eleven', '--steps', '11')
-        status = self.principiis('status', '--run', 'eleven', '--runs-root', str(self.runs))
-        self.assertIn('| step-11 | not-started |', status.stdout)
+        self.init('fixture-ledger', 'twelve')
+        status = self.principiis('status', '--run', 'twelve', '--runs-root', str(self.runs))
+        self.assertIn('| step-12 | not-started |', status.stdout)
         self.assertIn('--step 1', status.stdout)
-        logs = self.principiis('logs', '--run', 'eleven', '--runs-root', str(self.runs), '--step', '11')
+        logs = self.principiis('logs', '--run', 'twelve', '--runs-root', str(self.runs), '--step', '12')
         self.assertEqual(logs.returncode, 0)
 
-    def test_unqualified_application_cannot_start_a_run(self):
+    def test_unqualified_application_starts_a_full_run(self):
         self.fixture_app(qualified_through=0)
-        rejected = self.init('fixture-ledger', 'unqualified', success=False)
-        self.assertIn('qualified through step 0', rejected.stderr)
+        status = json.loads(self.init('fixture-ledger', 'unqualified').stdout)
+        self.assertEqual([checkpoint['id'] for checkpoint in status['checkpoints']], ['step-01', 'step-02'])
+        self.assertEqual(status['next_action']['action'], 'develop')
 
-    def test_portal_ten_step_run_needs_its_evaluator_and_cannot_exceed_ten(self):
-        rejected = self.init('document-portal', 'ten-steps', '--steps', '10', success=False)
-        self.assertIn('requires --evaluator-manifest', rejected.stderr)
-        self.assertFalse((self.runs / 'ten-steps').exists())
+    def test_portal_ten_step_run_needs_no_evaluator_and_cannot_exceed_ten(self):
+        self.init('document-portal', 'ten-steps', '--steps', '10')
         beyond = self.init('document-portal', 'eleven-steps', '--steps', '11', success=False)
-        self.assertIn('qualified through step 10', beyond.stderr)
+        self.assertIn('has 10 requests', beyond.stderr)
         self.assertFalse((self.runs / 'eleven-steps').exists())
-
-    def test_full_sequence_requires_the_private_evaluator_at_init(self):
-        self.fixture_app()
-        rejected = self.init('fixture-ledger', 'unbound', '--steps', '2', success=False)
-        self.assertIn('--evaluator-manifest', rejected.stderr)
 
     def test_released_request_must_match_package_bytes(self):
         package, _ = self.fixture_app()

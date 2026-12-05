@@ -208,7 +208,7 @@ class ConditionCLI(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((base / 'runs/first').exists())
 
-    def test_draft_application_cannot_allocate_scored_run(self):
+    def test_full_sequence_init_needs_no_evaluator(self):
         with temporary_directory() as directory:
             base = Path(directory)
             auth = base / 'auth.json'
@@ -224,10 +224,8 @@ class ConditionCLI(unittest.TestCase):
                 '--runs-root', str(base / 'runs'), '--application', 'customer-support-desk',
                 '--runtime-config', str(runtime), '--steps', '10',
             ], cwd=ROOT, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            # Unqualified packages refuse the step count; a qualified one still needs its evaluator.
-            self.assertRegex(result.stderr, 'qualified|--evaluator-manifest')
-            self.assertFalse((base / 'runs/first').exists())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((base / 'runs/first/evaluator-binding.json').exists())
 
 
 if __name__ == '__main__':

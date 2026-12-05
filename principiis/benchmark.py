@@ -3,7 +3,8 @@
 Each application is a `benchmarks/<app>/package.json` plus the files it hashes. No
 application is known to code: adding one needs only its directory and a private
 evaluator declaration whose SHA-256 the package pins as `private_bundle_sha256`.
-`qualified_through` is the last step whose evaluator passed its controls (ADR 0002).
+`qualified_through` is the last step whose evaluator passed its controls (ADR 0002); it
+limits only evaluator binding, never how many requests a run develops (#132).
 """
 import argparse
 import json
