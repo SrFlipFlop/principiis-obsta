@@ -38,7 +38,7 @@ def next_action(checkpoints, *, run_mode, bound, investigation='none', cleanup=N
     for kind in ('cleanup-evaluation', 'cleanup'):
         if cleanup.get(kind):
             return _action(kind, cleanup[kind], CLEANUP[kind])
-    action = _development(checkpoints)
+    action = development_action(checkpoints)
     if run_mode == 'rehearsal':
         action = _action('development-complete', explanation='Rehearsal snapshots are evaluation-only.')
     if run_mode == 'qualification' and not bound:
@@ -52,7 +52,7 @@ def next_action(checkpoints, *, run_mode, bound, investigation='none', cleanup=N
     return _review(checkpoints, investigation) or action
 
 
-def _development(checkpoints):
+def development_action(checkpoints):
     pending = next((c for c in checkpoints if not c['completed']), None)
     if pending is None:
         return _action('development-complete', explanation='All frozen requests retained. Preview/report remain available; evaluator is unbound.')

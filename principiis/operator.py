@@ -256,11 +256,12 @@ def show_logs(args):
 
 
 def compare(args):
-    from .comparison import compare_reports
+    from .comparison import compare_reports, run_records
     from .review import latest_summary
     reports = [status.build(open_run(args, run)) for run in args.runs]
     for report in reports:
         report['final_review'] = latest_summary(report['root'])
+        report.update(run_records(report['root']))
     result = compare_reports(reports)
     print(json.dumps(result, indent=2) if args.format == 'json' else reporting.comparison_csv(result)
           if args.format == 'csv' else reporting.comparison_markdown(result), end='' if args.format != 'json' else '\n')
@@ -296,7 +297,7 @@ def parser():
     doctor.add_argument('--runs-root', default=RUNS_ROOT)
     doctor.add_argument('--runtime-config', help='runtime JSON file, or directory of per-application runtime JSON files')
     doctor.add_argument('--format', choices=('text', 'json'), default='text')
-    batch = sub.add_parser('batch', help='develop and evaluate checkpoints of one condition')
+    batch = sub.add_parser('batch', help='develop every step of one condition (no per-step checks)')
     scope = batch.add_mutually_exclusive_group(required=True)
     scope.add_argument('--application', choices=applications(), action='append')
     scope.add_argument('--all', action='store_true')
@@ -306,7 +307,6 @@ def parser():
     batch.add_argument('--run-suffix')
     batch.add_argument('--condition', default='c0-baseline')
     batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
-    batch.add_argument('--stop-before', choices=('ai-review',), default='ai-review')
     from .rehearsal import add_arguments
     add_arguments(sub.add_parser('rehearse', help='exercise the real pipeline without a model'))
     triage = sub.add_parser('triage', help='inspect non-passing evaluator checks')

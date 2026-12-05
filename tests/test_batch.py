@@ -18,8 +18,7 @@ class Batch(unittest.TestCase):
         directory = temporary_directory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.args = argparse.Namespace(runs_root=str(self.root), run='run', max_dev_attempts=2,
-                                       stop_before='ai-review')
+        self.args = argparse.Namespace(runs_root=str(self.root), run='run', max_dev_attempts=2)
         store = create_run(self.root / 'run', steps=3, run_mode='qualification',
                            runtime={'image': IMAGE, 'docker': 'docker', 'argv': [sys.executable, '-c',
                                                             'from pathlib import Path; Path("ok").touch()']})
@@ -57,27 +56,29 @@ class Batch(unittest.TestCase):
         self.assertEqual(batch.run_name('document-portal', 'plan-implement-verify', 'v4', 'try1'),
                          'document-portal-plan-implement-verify-v4-try1')
 
-    def test_retry_and_evaluator_error_do_not_block_progress(self):
+    def test_batch_develops_every_step_without_per_step_evaluation(self):
         result = batch.advance(self.args, execute=self.execute)
-        self.assertEqual(result['status'], 'complete')
-        self.assertEqual(self.commands[:3], [('develop', 'step-01'), ('develop', 'step-01'),
-                                            ('evaluate', 'step-01')])
-        self.assertEqual(result['assessments'], {'evaluator_error': 3})
-        self.assertEqual(len(self.commands), 7)
+        self.assertEqual(result, {'status': 'complete', 'developed': 3})
+        self.assertEqual(self.commands, [('develop', 'step-01'), ('develop', 'step-01'),
+                                         ('develop', 'step-02'), ('develop', 'step-03')])
 
-    def test_interruption_leaves_run_resumable_and_cleans_retained_allocation(self):
-        self.evaluator.removed = False
-
+    def test_interruption_leaves_run_resumable(self):
         def interrupt(args):
             self.execute(args)
-            if args.command == 'evaluate':
+            if args.step == 'step-02':
                 raise KeyboardInterrupt()
 
         result = batch.advance(self.args, execute=interrupt)
         self.assertEqual(result['status'], 'interrupted')
-        self.assertEqual(self.commands[-1], ('cleanup-evaluation', 'step-01'))
-        self.evaluator.removed = True
         self.assertEqual(batch.advance(self.args, execute=self.execute)['status'], 'complete')
+        self.assertEqual(self.commands[-1], ('develop', 'step-03'))
+
+    def test_all_leaves_out_document_portal(self):
+        selected = batch.selected_applications(argparse.Namespace(application=None, all=True))
+        self.assertNotIn('document-portal', selected)
+        self.assertIn('workflow-dashboard', selected)
+        self.assertEqual(batch.selected_applications(argparse.Namespace(application=['document-portal'], all=False)),
+                         ['document-portal'])
 
     def test_no_progress_stops(self):
         result = batch.advance(self.args, execute=lambda _: None)

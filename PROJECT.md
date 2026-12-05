@@ -6,32 +6,40 @@ We test interventions that aim to improve how securely coding agents write code.
 
 ## The loop
 
+Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) uses this loop for every app:
+
 1. Pick a **benchmark application** and a **condition**: `c0-baseline`, or a condition directory in [`experiments/`](experiments/README.md) (an optional instruction appended to the request and optional Codex skills staged outside `/workspace`; see [the skill condition](docs/DEVELOPMENT_SKILL_CONDITION.md)).
-2. **Develop step N**: a fresh Codex session in a restricted container gets the current request plus earlier ones, and the project files from step N−1. It never sees future requests or hidden checks.
+2. **Develop step N**: a fresh Codex session in a restricted container gets the current request plus earlier ones, and the project files from step N−1. It never sees future requests, evaluator output or review findings.
 3. **Snapshot**: the controller saves the workspace as an immutable snapshot, with logs and resource measurements.
-4. **Evaluate step N**: hidden functional and security checks run against the snapshot in a separate restricted container. The results are never shown to the developer agent.
-5. Move on to step N+1, even after a failed check.
-6. **Compare conditions**: do this for each condition on the same requests, then compare the per-step results.
+4. **Functionality evaluator**: a separate AI agent gets step N's request and the running app and returns working or missing, with a reason. A missing feature gets the same request bytes once more (at most one retry); its output never reaches the developing agent. It checks functionality only, never security ([#129](https://github.com/SrFlipFlop/principiis-obsta/issues/129)).
+5. Move on to step N+1.
+6. **AI security reviews** (`principiis review`, several passes, exploit-confirmed) at the starting point (apps with a frozen starting codebase), step 10 and step 15. Each confirmed finding is classified as inherited, propagated, new or fixed ([#130](https://github.com/SrFlipFlop/principiis-obsta/issues/130)).
+7. **Compare conditions**: `principiis compare` shows features working (N/M, with retries) and the review classes per run.
+
+`principiis batch` develops every step; it runs no per-step hidden checks. `--all` leaves out the Document Portal, which stays in the repo as a pilot app.
+
+### History: per-step hidden checks
+
+Until study v2 (2026-12-05), hidden functional and security checks ran against each step's snapshot in a separate restricted container, and a step passed when both passed. They are no longer run or maintained, for any app ([#128](https://github.com/SrFlipFlop/principiis-obsta/issues/128)). The evaluators and controls stay in `benchmarks/<app>/evaluator/` and `controls/` as history, and the pilot runs (2026-12-01 to 2026-12-04) keep their per-step results.
 
 ## Kept from the approved baseline spec
 
-- Five applications with ten steps each (an initial build plus nine requests): document portal (Python), customer-support desk (PHP), team expense manager (C#/.NET), workflow dashboard (Go) and online marketplace (TypeScript/Node.js). See the [application catalog](docs/BENCHMARK_APPLICATIONS.md) and `benchmarks/<application>/`.
-- Each step starts from an empty project or the previous snapshot. One request is revealed at a time and the requests stay the same across conditions.
+- Applications and their backends are listed in the [application catalog](docs/BENCHMARK_APPLICATIONS.md) and `benchmarks/<application>/`. The pilot used five applications with ten steps each; study v2 drops the Document Portal.
+- Each step starts from an empty project, a frozen starting codebase or the previous snapshot. One request is revealed at a time and the requests stay the same across conditions.
 - Each step gets a fresh session: it keeps project files and agent-written notes, but not earlier conversations.
-- **Primary security outcome:** the number of confirmed vulnerabilities a final AI security review finds in each app's last checkpoint. The reviewer runs several passes, doesn't know the condition, and a finding counts only when its exploit script succeeds against the running app.
-- **Secondary outcome:** the per-step hidden checks (a step passes when its functional AND security checks pass). They are kept as they are; unassessable outcomes are reported, never counted as passes.
+- **Primary security outcome:** confirmed vulnerabilities from the AI security reviews, classified as above. The reviewer runs several passes, doesn't know the condition, and a finding counts only when its exploit script succeeds against the running app.
 - At most 3 explicit retries per step, and every attempt is kept.
 - If a run breaks or its evaluation is wrong, rerun it from scratch or from the last good step.
 - Elapsed time, reported tokens and local memory are recorded. Unavailable values are recorded as unknown. Subscription use is kept separate from API-equivalent estimates.
-- Each application gets one run. Checkpoints in a run depend on each other, so the results support no reliability or efficacy claim.
+- Each application gets one run per condition. Checkpoints in a run depend on each other, so the results support no reliability or efficacy claim.
 
 ## How to run
 
-Follow the [baseline command sequence](README.md#baseline-command-sequence): `init`, then `develop` and `evaluate` once per step, then `report`. The engineering docs cover the [development commands](docs/engineering/MVP_DEVELOPMENT_CLI.md), [evaluation commands](docs/engineering/MVP_EVALUATION_CLI.md), the [development runtime](docs/engineering/DEVELOPMENT_RUNTIME.md), the [network sandbox](docs/engineering/NETWORK_SANDBOX.md) that keeps the evaluated coding agent away from GitHub and hosted search, and [restricted evaluation](docs/RESTRICTED_EVALUATION.md).
+Run `principiis batch --all --condition ID` to develop every step, then `principiis review` and `principiis compare`. The [baseline command sequence](README.md#baseline-command-sequence) describes the per-step commands. The engineering docs cover the [development commands](docs/engineering/MVP_DEVELOPMENT_CLI.md), [evaluation commands](docs/engineering/MVP_EVALUATION_CLI.md), the [development runtime](docs/engineering/DEVELOPMENT_RUNTIME.md), the [network sandbox](docs/engineering/NETWORK_SANDBOX.md) that keeps the evaluated coding agent away from GitHub and hosted search, and [restricted evaluation](docs/RESTRICTED_EVALUATION.md).
 
 ## Where hidden material lives
 
-Hidden checks and controls are published in `benchmarks/<app>/evaluator/` and `benchmarks/<app>/controls/`, next to the developer-visible requests and design notes ([ADR 0003](docs/adr/0003-evaluator-material-is-published-and-the-agent-is-network-limited.md)). This is safe only because the evaluated coding agent's network is limited to a measured allowlist (#75). Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout. Keep the research checkout, and any directory with `AGENTS.md` or researcher config in its ancestors, out of development workspaces.
+Hidden checks and controls (history since study v2) are published in `benchmarks/<app>/evaluator/` and `benchmarks/<app>/controls/`, next to the developer-visible requests and design notes ([ADR 0003](docs/adr/0003-evaluator-material-is-published-and-the-agent-is-network-limited.md)). This is safe only because the evaluated coding agent's network is limited to a measured allowlist (#75). Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout. Keep the research checkout, and any directory with `AGENTS.md` or researcher config in its ancestors, out of development workspaces.
 
 - Unfinished evaluator drafts stay in the git-ignored `private/` directory until they are ready to publish.
 - Docker images are published after the paper.
@@ -87,3 +95,4 @@ Status lives in GitHub issues. Read the current issue body, comments and blocker
 - 2026-11-30: The owner approved the #101 evaluator versions: Document Portal v2, Workflow Dashboard v3 (which superseded v2 with a Go preparation fix while this review was open), customer-support desk v3, team expense manager v2 (with rulings N19–N25) and online marketplace v2 (confirming rulings 13, HttpOnly session cookie, and 24, picture content judged by bytes). Each manifest now carries `owner_review: "approved"` and `package.json` re-pins it. The strict server-side logout ruling does not extend to the Document Portal, which keeps its stateless-logout check. The expense manager's recorded control summaries keep pinning the pre-approval manifest they ran with; approval changed only review fields and document hashes.
 - 2026-12-03: The owner simplified the project to get comparison data faster. Security is measured mainly by a final AI security review of each app's last checkpoint (several passes, findings confirmed by exploit scripts), accepting its nondeterminism like the coding agent's own. The per-step hidden checks stay as a secondary outcome and get no further investment. Broken runs are rerun instead of rescored with provenance workarounds (for example the Online Marketplace baseline, whose runtime image was lost). No new gates, doctor checks or process unless the owner asks. Next: run the plan–implement–verify skill condition against the baseline, then make the apps harder and the requests noisier so the baseline produces vulnerabilities to measure.
 - 2026-12-04: Workflow Dashboard evaluator v7 supersedes v6 with one preparation fix, `go build -buildvcs=false`. A candidate may keep a `.git` directory in its project; under v6, Go's VCS stamping then failed preparation, so the plan–implement–verify run scored `candidate_failure` from step 6 and its final review could not build the app. Checker images, contracts and request bytes are unchanged. Both Workflow Dashboard runs are rescored with v7 through `derive-evaluation`, so both conditions use the same evaluator.
+- 2026-12-05: Study v2 (#127). Per-step hidden checks are dropped for every app and the Document Portal is dropped from `batch --all` (#128); evaluators and the portal stay in the repo as history. The loop is develop, functionality evaluator, then AI reviews at the start, step 10 and step 15.
