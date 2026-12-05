@@ -1,6 +1,7 @@
 """Experiment conditions are data: an optional instruction and optional staged skills (#70)."""
 import io
 import json
+import re
 from pathlib import Path
 import unittest
 
@@ -110,6 +111,35 @@ class Conditions(unittest.TestCase):
             conditions.freeze('other', definitions)
         with self.assertRaisesRegex(ValueError, 'not implemented'):
             conditions.freeze('missing', definitions)
+
+    def test_security_skill_stages_sec_context_references_verbatim_with_no_instruction(self):
+        inputs, record = conditions.freeze('c3-security-skill')
+        self.assertEqual(record['id'], 'c3-security-skill')
+        self.assertNotIn('condition/instruction.md', inputs)  # the agent decides when to use the skill
+        prefix = 'condition/skills/sec-context/'
+        self.assertEqual(sorted(path for path in inputs if path != 'condition.json'),
+                         sorted(prefix + name for name in ['SKILL.md'] + [
+                             f'references/{surface}-breadth.md' for surface in (
+                                 'api-security', 'authentication', 'config-deployment', 'cryptography',
+                                 'dependencies', 'file-handling', 'injection', 'input-validation',
+                                 'secrets', 'xss')] + [
+                             f'references/{surface}-depth.md' for surface in (
+                                 'authentication', 'cryptography', 'injection', 'input-validation',
+                                 'secrets', 'xss')]))
+        # Reference files are byte-identical to sec-context PR #7 head 836be33 (digest computed from
+        # the upstream tarball with conditions.content_sha256's listing format).
+        references = {path[len(prefix):]: content for path, content in inputs.items()
+                      if path.startswith(prefix + 'references/')}
+        self.assertEqual(conditions.content_sha256(references),
+                         '5f0d93c90004bb76c600c951327fefdbc2015992cdd9ddb2ed6475919665b035')
+        skill = inputs[prefix + 'SKILL.md'].decode()
+        self.assertTrue(skill.startswith('---\nname: sec-context\ndescription: '))
+        self.assertIn('CC BY 4.0', skill)
+        for target in re.findall(r'\]\(\./(references/[^)]+)\)', skill):
+            self.assertIn(prefix + target, inputs)
+        # The workflow is reworded from producing a review to checking touched surfaces while writing code.
+        self.assertIn('while writing code', skill.lower())
+        self.assertNotIn('Output findings', skill)
 
     def test_plan_implement_verify_stages_one_skill_and_its_invocation(self):
         inputs, record = conditions.freeze('c1-plan-implement-verify')
