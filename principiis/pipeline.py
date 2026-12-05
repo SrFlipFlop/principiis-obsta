@@ -64,6 +64,9 @@ def develop(store, step, *, retry, runtime):
     workspace = attempt.directory / 'workspace'
     if prior is None:
         workspace.mkdir()
+        for name in store.start_files():  # The benchmark's frozen start, identical for every condition.
+            (workspace / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(store.root / 'start' / name, workspace / name)
     else:
         shutil.copytree(prior.snapshot, workspace, symlinks=True)
     (attempt.directory / 'request.txt').write_text(request)

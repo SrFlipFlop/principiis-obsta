@@ -71,7 +71,8 @@ def initialize(args, *, rehearsal=False):
         'package_sha256': digest(benchmark.directory(args.application) / 'package.json'),
         'qualification': 'pending runtime review and scoped live acceptance; no primary scores'}
     inputs = {'runtime.json': runtime_path.read_bytes(), **condition_inputs,
-              'sequence.json': (json.dumps(sequence, indent=2) + '\n').encode(), **requests}
+              'sequence.json': (json.dumps(sequence, indent=2) + '\n').encode(), **requests,
+              **benchmark.start_files(args.application, metadata)}
     store = RunStore.create(root, configuration, inputs)
     try:
         if args.evaluator_manifest:

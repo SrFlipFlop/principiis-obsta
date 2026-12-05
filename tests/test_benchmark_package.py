@@ -99,6 +99,21 @@ class BenchmarkPackageCLI(unittest.TestCase):
         self.assertEqual([checkpoint['id'] for checkpoint in status['checkpoints']], ['step-01', 'step-02'])
         self.assertEqual((run / 'requests/02.txt').read_bytes(), (package / 'requests/02.txt').read_bytes())
 
+    def test_init_freezes_the_declared_start_but_not_the_known_vulnerability_list(self):
+        package, manifest = self.fixture_app()
+        (package / 'start').mkdir()
+        (package / 'start/app.py').write_text('print("start")\n')
+        (package / 'known-vulnerabilities.md').write_text('Researcher-only list.\n')
+        metadata = json.loads((package / 'package.json').read_text())
+        metadata['start'] = 'start'
+        metadata['files'].update({name: digest(package / name) for name in ('start/app.py', 'known-vulnerabilities.md')})
+        (package / 'package.json').write_text(json.dumps(metadata))
+        self.init('fixture-ledger', 'started', '--steps', '1')
+        run = self.runs / 'started'
+        self.assertEqual((run / 'start/app.py').read_bytes(), b'print("start")\n')
+        self.assertIn('start/app.py', json.loads((run / 'configuration.json').read_text())['frozen_files'])
+        self.assertEqual([path.name for path in run.rglob('known-vulnerabilities.md')], [])
+
     def test_step_count_is_bounded_by_the_qualified_evaluator(self):
         self.fixture_app(steps=12, qualified_through=11)
         rejected = self.init('fixture-ledger', 'too-long', '--steps', '12', success=False)

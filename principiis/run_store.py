@@ -6,6 +6,7 @@ JSON themselves. Layout under `$PRINCIPIIS_RUNS_ROOT/<run>/`:
     configuration.json   freeze manifest: identity, mode, controller commit, and
                          `frozen_files` digests of the frozen inputs below
     sequence.json, requests/, runtime.json, condition.json    frozen inputs
+    start/               optional frozen starting snapshot copied into step 1
     lineage.json         evaluation-derived runs only
     evaluator-binding.json, evaluator-manifest.json, evaluator-release.json
     development/manual.json                       development attempt journal
@@ -347,6 +348,14 @@ class RunStore:
         if name not in self.configuration['frozen_files']:
             raise ValueError('not a frozen run input: ' + name)
         return json.loads((self.root / name).read_text())
+
+    def start_files(self):
+        """Paths within the frozen starting snapshot, verified when the store opened; empty when none."""
+        return sorted(name[len('start/'):] for name in self.configuration['frozen_files'] if name.startswith('start/'))
+
+    def start_snapshot(self):
+        """The run's frozen copy of the benchmark's starting code (`start/`), or None for an empty start."""
+        return self.root / 'start' if self.start_files() else None
 
     def request_text(self, through):
         """The cumulative request text a developer sees at step index `through` (0-based)."""

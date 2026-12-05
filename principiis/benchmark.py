@@ -107,7 +107,50 @@ def load(application, package=None):
             raise ValueError('package content mismatch: ' + name)
         if name in requests and not item.read_text().strip():
             raise ValueError('package requests must be nonempty UTF-8 text')
+    _check_start(package, metadata)
     return metadata
+
+
+# Package directories that are never a starting snapshot: they hold requests or evaluator material.
+_NOT_START = {'requests', 'evaluator', 'controls', 'executor'}
+
+
+def _check_start(package, metadata):
+    """An optional `start` names a top-level package directory whose every file the manifest hashes."""
+    if 'start' not in metadata:
+        return
+    start = metadata['start']
+    if not isinstance(start, str) or not _NAME.fullmatch(start) or start in _NOT_START:
+        raise ValueError('package start must name a starting snapshot directory in the package')
+    root = package / start
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('package start directory is missing')
+    present = {str(path.relative_to(package)) for path in root.rglob('*') if not path.is_dir() or path.is_symlink()}
+    if any('.git' in Path(name).parts for name in present):
+        raise ValueError('package start must not contain .git metadata')
+    listed = {name for name in metadata['files'] if Path(name).parts[0] == start}
+    if present != listed:
+        raise ValueError('package manifest must hash exactly the files in its start directory')
+
+
+def start_files(application, metadata, package=None):
+    """The verified starting snapshot as run inputs {'start/<path>': bytes}; empty when none is declared.
+
+    Only the declared start directory is copied; researcher files elsewhere in the
+    package (such as `known-vulnerabilities.md`) never are.
+    """
+    if 'start' not in metadata:
+        return {}
+    package = Path(package) if package else directory(application)
+    prefix = metadata['start'] + '/'
+    released = {}
+    for name, expected in sorted(metadata['files'].items()):
+        if name.startswith(prefix):
+            content = (package / name).read_bytes()
+            if sha256(content) != expected:
+                raise ValueError('package content mismatch: ' + name)
+            released['start/' + name[len(prefix):]] = content
+    return released
 
 
 def requests(application, metadata, count):
