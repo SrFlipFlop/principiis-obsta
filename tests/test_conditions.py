@@ -16,10 +16,13 @@ class RecordingRuntime:
         self.calls = []
 
     def execute(self, workspace, request, stdout, stderr, **options):
-        skills = options.get('skills')
-        staged = ({str(p.relative_to(skills)): p.read_text() for p in sorted(Path(skills).rglob('*')) if p.is_file()}
-                  if skills else None)
-        self.calls.append({'request': request, 'options': sorted(options), 'skills': staged})
+        def staged(directory):
+            return ({str(p.relative_to(directory)): p.read_text() for p in sorted(Path(directory).rglob('*'))
+                     if p.is_file()} if directory else None)
+        call = {'request': request, 'options': sorted(options), 'skills': staged(options.get('skills'))}
+        if 'reference' in options:
+            call['reference'] = staged(options['reference'])
+        self.calls.append(call)
         (Path(workspace) / 'notes').write_text('done')
         return {'exit_status': 0}
 
@@ -86,6 +89,35 @@ class Conditions(unittest.TestCase):
         self.assertEqual(result['condition'], record)
         attempt = RunStore.open(store.root).attempts_for('step-01')[-1].directory
         self.assertEqual((attempt / 'request.txt').read_text(), 'Build the app.')
+
+    def test_a_condition_reference_directory_is_staged_and_hashed(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1"}\n',
+            'instruction.md': 'Read /home/developer/reference/GUIDE.md first.\n',
+            'reference/GUIDE.md': 'one\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        self.assertIn('condition/reference/GUIDE.md', inputs)
+        store = make_run(self.base / 'run', inputs, record)
+        runtime = RecordingRuntime()
+        pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
+        self.assertEqual(runtime.calls, [{'request': 'Build the app.\n\nRead /home/developer/reference/GUIDE.md first.\n',
+                                          'options': ['reference'], 'skills': None,
+                                          'reference': {'GUIDE.md': 'one\n'}}])
+        (definitions / 'demo/reference/GUIDE.md').write_text('two\n')
+        self.assertNotEqual(conditions.freeze('demo', definitions)[1]['sha256'], record['sha256'])
+
+    def test_security_guidance_stages_sec_context_breadth_read_only_outside_the_workspace(self):
+        inputs, record = conditions.freeze('c2-security-guidance')
+        self.assertEqual(sorted(inputs), ['condition.json', 'condition/instruction.md',
+                                          'condition/reference/ANTI_PATTERNS_BREADTH.md',
+                                          'condition/reference/ATTRIBUTION.md'])
+        instruction = inputs['condition/instruction.md'].decode()
+        self.assertIn('/home/developer/reference/ANTI_PATTERNS_BREADTH.md', instruction)
+        attribution = inputs['condition/reference/ATTRIBUTION.md'].decode()
+        self.assertIn('CC BY 4.0', attribution)
+        self.assertIn('Arcanum-Sec/sec-context', attribution)
+        self.assertTrue((conditions.DEFINITIONS / 'c2-security-guidance/README.md').is_file())
 
     def test_baseline_session_gets_the_request_alone_and_no_staged_files(self):
         inputs, record = conditions.freeze('c0-baseline')

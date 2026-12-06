@@ -208,6 +208,23 @@ class DevelopmentRuntimeTests(unittest.TestCase):
         self.assertEqual(treated[:index - 1] + treated[index + 1:], baseline)
         self.assertNotIn('.agents', json.dumps(baseline))
 
+    def test_condition_reference_is_one_extra_read_only_mount_outside_the_workspace(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            config_path, config = self.configuration(base)
+            output = base / 'run'
+            runtime = DevelopmentRuntime(config_path, output, base / 'tasks')
+            workspace = output / 'workspace'; workspace.mkdir(parents=True)
+            reference = base / 'condition/reference'; reference.mkdir(parents=True)
+            (reference / 'GUIDE.md').write_text('guide')
+            evidence = runtime.execute(workspace, 'request', io.StringIO(), io.StringIO(), reference=reference)
+            launch = self.launch(base)
+            mount = f'type=bind,src={reference.resolve()},dst=/home/developer/reference,readonly'
+            self.assertEqual(launch[launch.index(mount) - 1], '--mount')
+            self.assertEqual(evidence['condition_reference']['target'], '/home/developer/reference')
+            with self.assertRaisesRegex(ValueError, 'outside the workspace'):
+                runtime.execute(workspace, 'request', io.StringIO(), io.StringIO(), reference=workspace)
+
     def launch(self, base):
         commands = [json.loads(v) for v in (base/'commands.jsonl').read_text().splitlines()]
         return next(c for c in commands if c[0] == 'run' and '-i' in c)

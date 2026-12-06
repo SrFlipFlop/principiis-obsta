@@ -5,6 +5,7 @@ A condition is a directory `experiments/<id>/` at the repository root holding:
 - `condition.json`: `{"id": ..., "version": ...}` (optional `kind`, `description`);
 - `instruction.md` (optional): appended to the development prompt after the request;
 - `skills/` (optional): skill directories staged read-only for Codex, outside `/workspace`;
+- `reference/` (optional): files staged read-only at `/home/developer/reference`, outside `/workspace`;
 - `README.md` (optional): for humans only, never staged or hashed.
 
 `condition.json` may name a `before_step` prompt file in the folder (#141): before each step an
@@ -43,7 +44,7 @@ def files(name, definitions=DEFINITIONS):
         if path.is_file():
             if relative == 'README.md':
                 continue
-            if relative not in ('condition.json', 'instruction.md', before_step) and not relative.startswith('skills/'):
+            if relative not in ('condition.json', 'instruction.md', before_step) and not relative.startswith(('skills/', 'reference/')):
                 raise ValueError(f'unexpected condition file: {relative}')
             found[relative] = path.read_bytes()
     definition = json.loads(found['condition.json'])
@@ -73,10 +74,14 @@ def freeze(name, definitions=DEFINITIONS):
 
 
 def session(run_root):
-    """What a development session gets from a frozen run: (instruction text or None, skills directory or None)."""
-    instruction, skills = Path(run_root) / 'condition/instruction.md', Path(run_root) / 'condition/skills'
-    return (instruction.read_text() if instruction.is_file() else None,
-            skills if skills.is_dir() else None)
+    """What a development session gets from a frozen run: (instruction text or None, runtime options).
+
+    The options name the staged directories present: `skills` and/or `reference`.
+    """
+    root = Path(run_root) / 'condition'
+    instruction = root / 'instruction.md'
+    options = {name: root / name for name in ('skills', 'reference') if (root / name).is_dir()}
+    return (instruction.read_text() if instruction.is_file() else None), options
 
 
 def before_step(run_root):
