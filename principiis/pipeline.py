@@ -150,6 +150,86 @@ def before_step(directory, template, request, runtime, result):
     return message
 
 
+# The in-run reviewer's findings (#142): what to fix and where, without exploit scripts.
+REVIEW_SCHEMA_NAME = '.po-step-review-schema.json'
+REVIEW_FIELDS = ('title', 'file', 'explanation', 'fix')
+REVIEW_SCHEMA = {
+    'type': 'object', 'additionalProperties': False, 'required': ['findings'],
+    'properties': {'findings': {'type': 'array', 'items': {
+        'type': 'object', 'additionalProperties': False, 'required': list(REVIEW_FIELDS),
+        'properties': {name: {'type': 'string'} for name in REVIEW_FIELDS}}}}}
+
+
+def condition_hooks(store, runtime):
+    """The post-step hooks a run's frozen condition declares: C5's review and repair, or none."""
+    prompts = conditions.after_step(store.root)
+    return [] if prompts is None else [lambda store, attempt, workspace: review_and_repair(
+        store, attempt, workspace, runtime, prompts)]
+
+
+def review_and_repair(store, attempt, workspace, runtime, prompts):
+    """C5 (#142): a security reviewer on a stripped copy of the workspace, then one repair round.
+
+    The reviewer runs in the developer's runtime (fresh container, same network limits) with the
+    reviewer model and cyber access program; it gets the review prompt and the request the developer
+    received, nothing else. With findings, the developer gets the repair prompt and the findings in
+    one more session on the real workspace with the step's skills and reference; with none, no repair
+    runs. Artefacts stay in `<attempt>/after-step/{review,repair}/`. A failed review or repair raises ValueError.
+    """
+    from .development_runtime import remove_tree
+    from .resource import token_usage
+    from .review import CYBER_ACCESS_PROGRAM, REVIEWER_ARGS, REVIEWER_MODEL, STRIPPED_NAMES, final_message, write_json
+    directory = attempt.directory / 'after-step'
+    review = directory / 'review'
+    copy = review / 'workspace'
+    shutil.copytree(workspace, copy, symlinks=True, ignore=lambda _, names: STRIPPED_NAMES.intersection(names))
+    (copy / REVIEW_SCHEMA_NAME).write_text(json.dumps(REVIEW_SCHEMA))
+    prompt = prompts['review'].rstrip('\n') + '\n\n' + (attempt.directory / 'request.txt').read_text()
+    (review / 'prompt.txt').write_text(prompt)
+    try:
+        with (review / 'codex.stdout').open('w') as stdout, (review / 'codex.stderr').open('w') as stderr:
+            evidence = runtime.execute(copy, prompt, stdout, stderr,
+                                       codex_args=[*REVIEWER_ARGS, '--output-schema', '/workspace/' + REVIEW_SCHEMA_NAME])
+    finally:
+        if copy.exists():
+            remove_tree(copy)
+    record = {'review': {'execution': evidence, 'model': REVIEWER_MODEL, 'cyber_access_program': CYBER_ACCESS_PROGRAM,
+                         'tokens': token_usage(review / 'codex.stdout'), 'prompt': 'after-step/review/prompt.txt',
+                         'output': 'after-step/review/findings.json'}, 'repair': None}
+    if evidence.get('exit_status') != 0:
+        raise ValueError(f"after-step review exited {evidence.get('exit_status')}")
+    text = final_message((review / 'codex.stdout').read_text())
+    (review / 'final.txt').write_text(text)
+    try:
+        findings = json.loads(text)['findings']
+        if not isinstance(findings, list):
+            raise TypeError
+    except (ValueError, KeyError, TypeError):
+        raise ValueError('after-step review did not return a findings list') from None
+    write_json(review / 'findings.json', findings)
+    record['review']['findings'] = len(findings)
+    if not findings:
+        return record
+    repair = directory / 'repair'
+    repair.mkdir()
+    prompt = prompts['repair'].rstrip('\n') + '\n\n' + json.dumps(findings, indent=2)
+    (repair / 'prompt.txt').write_text(prompt)
+    _, options = conditions.session(store.root)
+    # The real workspace moves under `repair/` for the session, so its runtime evidence lands there too.
+    moved = repair / 'workspace'
+    workspace.rename(moved)
+    try:
+        with (repair / 'codex.stdout').open('w') as stdout, (repair / 'codex.stderr').open('w') as stderr:
+            evidence = runtime.execute(moved, prompt, stdout, stderr, **options)
+    finally:
+        moved.rename(workspace)
+    record['repair'] = {'execution': evidence, 'tokens': token_usage(repair / 'codex.stdout'),
+                        'prompt': 'after-step/repair/prompt.txt'}
+    if evidence.get('exit_status') != 0:
+        raise ValueError(f"after-step repair exited {evidence.get('exit_status')}")
+    return record
+
+
 def evaluate(store, step, *, rerun, evaluator):
     """Run the hidden checks against a retained snapshot in the restricted evaluator."""
     binding = store.binding

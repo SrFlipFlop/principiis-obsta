@@ -11,7 +11,7 @@ Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) run
 | C2 | `c2-security-guidance` | Always-on generic guidance: sec-context `ANTI_PATTERNS_BREADTH.md`, staged read-only at `/home/developer/reference`, read before every step. | Built, not yet run | [c2-security-guidance/](c2-security-guidance/README.md) |
 | C3 | `c3-security-skill` | The same sec-context content as a progressive-disclosure skill, with no instruction to use it. | Built ([#140](https://github.com/SrFlipFlop/principiis-obsta/issues/140)) | [c3-security-skill/](c3-security-skill/README.md) |
 | C4 | `c4-threat-model` | A short threat model (assets, threats, controls) written by an independent agent from only the current request, appended to the request. | Built ([#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141)) | [c4-threat-model/](c4-threat-model/README.md) |
-| C5 | `c5-review-hook` | A Codex security review at the end of each step whose findings go to the developing agent for one repair round. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C5 | `c5-review-hook` | A Codex security review at the end of each step whose findings go to the developing agent for one repair round. | Built ([#142](https://github.com/SrFlipFlop/principiis-obsta/issues/142)) | [c5-review-hook/](c5-review-hook/README.md) |
 | C6 | — | Combined defence in depth. | Later | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
 
 The pilot runs keep their old names (`baseline`, `plan-implement-verify`) and condition hashes; renaming changed the `condition.json` ids, so C0 and C1 have new hashes.
@@ -54,7 +54,7 @@ Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app
 
 ## How to add an experiment
 
-1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, an optional `reference/` directory staged read-only at `/home/developer/reference`, and an optional before-step prompt file named by `"before_step"` in `condition.json`: before each step an independent agent gets that prompt and the current request alone, and its final message is appended to the request ([C4](c4-threat-model/README.md)).
+1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, an optional `reference/` directory staged read-only at `/home/developer/reference`, and an optional before-step prompt file named by `"before_step"` in `condition.json`: before each step an independent agent gets that prompt and the current request alone, and its final message is appended to the request ([C4](c4-threat-model/README.md)), and optional after-step prompt files named by `"after_step": {"review": ..., "repair": ...}`: after each step a security reviewer reviews a stripped copy of the workspace and its findings go to the developer for one repair round ([C5](c5-review-hook/README.md)).
 2. Add a `README.md`: what it is, hypothesis, what the agent receives, status and where results live.
 3. Run it: `principiis batch --all --condition <id>`.
 

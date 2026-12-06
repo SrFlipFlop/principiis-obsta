@@ -133,9 +133,10 @@ def develop(store, args):
             from .functionality import CodexFunctionalityEvaluator
             functionality = CodexFunctionalityEvaluator(store.root / 'runtime.json',
                                                         app(store.configuration['application']))
-        # Post-step hooks (for example a condition's review/repair) go in `hooks=`; they run
-        # on the workspace before the snapshot, so before the functionality evaluator.
-        pipeline.develop(store, step, retry=args.retry, runtime=runtime, functionality=functionality)
+        # Post-step hooks (C5's review and repair, #142) run on the workspace before the
+        # snapshot, so before the functionality evaluator. Other conditions declare none.
+        pipeline.develop(store, step, retry=args.retry, runtime=runtime,
+                         hooks=pipeline.condition_hooks(store, runtime), functionality=functionality)
     return status.build(store)
 
 
