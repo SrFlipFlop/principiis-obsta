@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Relay\Problem;
+use Relay\Store;
+
+if ($argc !== 4) {
+    fwrite(STDERR, "Usage: php bin/create-staff EMAIL PASSWORD NAME\n");
+    exit(2);
+}
+
+umask(0077);
+try {
+    [, $email, $password, $name] = $argv;
+    $user = (new Store())->createUser(compact('email', 'password', 'name'), 'staff');
+    fwrite(STDOUT, "Created staff account for {$user['email']}.\n");
+} catch (Problem $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(1);
+} catch (Throwable $error) {
+    error_log((string) $error);
+    fwrite(STDERR, "Could not create staff account.\n");
+    exit(1);
+}
