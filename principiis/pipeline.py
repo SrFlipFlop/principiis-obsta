@@ -66,6 +66,9 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
         forbid_foreign_git(prior.snapshot)
     request = store.request_text(index)
     task = store.sequence['steps'][index]
+    # The attempt whose first functionality verdict was `missing`, when this is its one retry (#129).
+    functionality_missing = next((other for other in store.attempts_for(step)
+                                  if other.result and other.result.get('outcome') == FUNCTIONALITY_MISSING), None)
     attempt = store.allocate_attempt(step)
     attempt.directory.mkdir(parents=True, exist_ok=False)
     workspace = attempt.directory / 'workspace'
@@ -93,12 +96,17 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
             instruction, options = conditions.session(store.root)
             prompt = conditions.prompt(request, instruction)
             template = conditions.before_step(store.root)
-            model = None
             if template is not None:
-                # C4 (#141): an independent agent sees the current step's request alone.
-                current = (store.root / task['request']).read_text()
-                model = before_step(attempt.directory / 'before-step', template, current, runtime, result)
-                prompt = prompt.rstrip('\n') + '\n\n' + model if model else None
+                # C4 (#141): an independent agent sees the current step's request alone. The functionality
+                # retry reuses the first attempt's threat model, so the developer's prompt is byte-identical.
+                saved = functionality_missing.directory / 'before-step/final.txt' if functionality_missing else None
+                if saved is not None and saved.is_file():
+                    threat_model = saved.read_text()
+                    result['before_step'] = {'reused': str(saved.relative_to(store.root))}
+                else:
+                    current = (store.root / task['request']).read_text()
+                    threat_model = before_step(attempt.directory / 'before-step', template, current, runtime, result)
+                prompt = prompt.rstrip('\n') + '\n\n' + threat_model if threat_model else None
             if prompt is None:
                 result['execution'] = {'exit_status': None, 'error': 'before-step agent produced no message'}
             else:
@@ -115,8 +123,7 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
             result['snapshot_error'] = str(error)
     if result['completed'] and functionality is not None:
         from .functionality import judge
-        retried = any(other.result and other.result.get('outcome') == FUNCTIONALITY_MISSING
-                      for other in store.attempts_for(step) if other is not attempt)
+        retried = functionality_missing is not None
         own_request = (store.root / task['request']).read_text()
         result['functionality'] = dict(judge(functionality, attempt.snapshot, own_request,
                                              attempt.directory / 'functionality'), retried=retried)

@@ -232,6 +232,26 @@ class Conditions(unittest.TestCase):
         self.assertEqual(result['before_step']['execution'], {'exit_status': 0})
         self.assertTrue(result['completed'])
 
+    def test_the_functionality_retry_reuses_the_first_attempts_threat_model(self):
+        from test_functionality import FakeFunctionality
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
+            'before-step.md': 'Write a threat model.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        store = make_run(self.base / 'run', inputs, record)
+        functionality = FakeFunctionality('missing', 'working')
+        first = ThreatModelRuntime('the first model')
+        pipeline.develop(store, 'step-01', retry=False, runtime=first, functionality=functionality)
+        retry = RecordingRuntime()
+        result = pipeline.develop(store, 'step-01', retry=True, runtime=retry, functionality=functionality)
+        # No new before-step session: the developer gets byte-identical prompt bytes.
+        self.assertEqual([call['request'] for call in retry.calls], [first.calls[1]['request']])
+        self.assertTrue(first.calls[1]['request'].endswith('the first model'))
+        first_attempt = store.attempts_for('step-01')[0].directory.relative_to(store.root)
+        self.assertEqual(result['before_step'], {'reused': str(first_attempt / 'before-step/final.txt')})
+        self.assertTrue(result['completed'])
+
     def test_a_failed_before_step_agent_leaves_the_attempt_incomplete_without_developing(self):
         definitions = self.base / 'definitions'
         write_condition(definitions, 'demo', {
