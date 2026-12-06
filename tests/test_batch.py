@@ -81,6 +81,23 @@ class Batch(unittest.TestCase):
         summary = json.loads((self.root / 'run/functionality/summary.json').read_text())
         self.assertEqual(summary, {'working': 2, 'steps': 3, 'retries': 2})
 
+    def test_a_failed_functionality_retry_still_gets_the_normal_development_retry(self):
+        from test_functionality import FakeFunctionality
+        functionality = FakeFunctionality('missing')
+        self.args.max_dev_attempts = 2
+
+        def execute(args):
+            self.commands.append((args.command, args.step, args.retry))
+            store = operator.open_run(args)
+            runtime = FixtureRuntime(store.root / 'runtime.json')
+            if len(self.commands) == 2:  # the functionality retry session fails
+                runtime.config['argv'] = [sys.executable, '-c', 'raise SystemExit(1)']
+            pipeline.develop(store, args.step, retry=args.retry, runtime=runtime, functionality=functionality)
+
+        self.assertEqual(batch.advance(self.args, execute=execute), {'status': 'complete', 'developed': 3})
+        self.assertEqual(self.commands[:3], [('develop', 'step-01', False), ('develop', 'step-01', True),
+                                             ('develop', 'step-01', True)])
+
     def test_interruption_leaves_run_resumable(self):
         def interrupt(args):
             self.execute(args)

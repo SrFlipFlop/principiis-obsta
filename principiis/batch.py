@@ -70,7 +70,9 @@ def advance(args, *, execute=None, interrupted=lambda: False):
                 checkpoint = next(c for c in report['checkpoints'] if c['id'] == step)
                 # The functionality retry (#129) is part of the loop, not a failed development attempt.
                 functionality_retry = checkpoint['status'] == pipeline.FUNCTIONALITY_MISSING
-                if not functionality_retry and (checkpoint['attempts'] >= args.max_dev_attempts
+                # The budget counts development attempts only: a failed functionality retry still gets a normal retry.
+                development_attempts = checkpoint['attempts'] - checkpoint['functionality_retries']
+                if not functionality_retry and (development_attempts >= args.max_dev_attempts
                                                 or checkpoint['failure_reason'] == 'codex_authentication'):
                     return {'status': 'blocked', 'reason': f'{step}: {next_action["explanation"]}'
                             if checkpoint['failure_reason'] else f'{step}: batch development attempt limit reached'}

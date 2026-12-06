@@ -147,6 +147,9 @@ def build(store):
         step_assessments = [a for a in assessments if a['checkpoint'] == step]
         checkpoints.append({
             'id': step, 'status': status, 'completed': complete, 'attempts': len(attempts),
+            # Attempts that were the one functionality retry (#129): those after a `functionality_missing` attempt.
+            'functionality_retries': sum(1 for before in attempts[:-1]
+                                         if before.result and before.result.get('outcome') == 'functionality_missing'),
             'source': str(directory / ('snapshot' if complete else 'workspace')) if directory else None,
             'result': str(directory / 'result.json') if directory else None,
             'stdout': str(directory / 'executor.stdout') if directory else None,
