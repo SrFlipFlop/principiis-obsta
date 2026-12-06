@@ -113,7 +113,7 @@ class FunctionalityEvaluator(unittest.TestCase):
 class AppCommands(unittest.TestCase):
     def test_every_study_application_declares_how_to_prepare_and_start_its_app(self):
         from principiis import benchmark
-        for application in benchmark.applications():
+        for application in benchmark.applications(retired=False):
             app = benchmark.app(application)
             self.assertEqual(set(app), {'prepare_command', 'app_command'}, application)
             self.assertTrue(app['app_command'] and all(isinstance(part, str) for part in app['app_command']))

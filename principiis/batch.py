@@ -10,14 +10,12 @@ from .jsonio import write_json
 from .run_store import RunStore, run_directory
 
 CLEANUP_ACTIONS = ('cleanup', 'cleanup-evaluation')
-# Kept in the repo as history (pilot app), left out of `--all`.
-RETIRED_APPLICATIONS = ('document-portal',)
 
 
 def selected_applications(args):
     if args.application:
         return list(dict.fromkeys(args.application))
-    return [name for name in benchmark.applications() if name not in RETIRED_APPLICATIONS]
+    return benchmark.applications(retired=False)  # A retired package stays as history, out of `--all`.
 
 
 def batch_action(report):

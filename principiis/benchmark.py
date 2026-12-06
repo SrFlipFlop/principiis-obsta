@@ -32,10 +32,16 @@ def cumulative_request(texts):
     return '\n\n'.join(texts)
 
 
-def applications():
-    """Every application directory under `benchmarks/` that publishes a package."""
-    return sorted(path.name for path in BENCHMARKS.iterdir()
-                  if _NAME.fullmatch(path.name) and (path / 'package.json').is_file())
+def applications(*, retired=True):
+    """Every application directory under `benchmarks/` that publishes a package.
+
+    With `retired=False`, packages marked `"retired": true` (kept as history) are left out.
+    """
+    names = sorted(path.name for path in BENCHMARKS.iterdir()
+                   if _NAME.fullmatch(path.name) and (path / 'package.json').is_file())
+    if retired:
+        return names
+    return [name for name in names if json.loads((BENCHMARKS / name / 'package.json').read_text()).get('retired') is not True]
 
 
 def directory(application):

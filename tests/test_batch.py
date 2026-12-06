@@ -116,6 +116,15 @@ class Batch(unittest.TestCase):
         self.assertEqual(batch.selected_applications(argparse.Namespace(application=['document-portal'], all=False)),
                          ['document-portal'])
 
+    def test_all_leaves_out_any_package_marked_retired(self):
+        benchmarks = self.root / 'benchmarks'
+        for name, metadata in (('old-app', {'id': 'old-app', 'retired': True}), ('new-app', {'id': 'new-app'})):
+            (benchmarks / name).mkdir(parents=True)
+            (benchmarks / name / 'package.json').write_text(json.dumps(metadata))
+        with patch.object(batch.benchmark, 'BENCHMARKS', benchmarks):
+            self.assertEqual(batch.selected_applications(argparse.Namespace(application=None, all=True)), ['new-app'])
+            self.assertEqual(batch.benchmark.applications(), ['new-app', 'old-app'])
+
     def test_no_progress_stops(self):
         result = batch.advance(self.args, execute=lambda _: None)
         self.assertEqual(result['status'], 'blocked')
