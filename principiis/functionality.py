@@ -10,7 +10,8 @@ A first `missing` gives the developer one retry with the same request bytes (see
 `pipeline.develop`); the evaluator's output stays in `<attempt>/functionality/` and never
 reaches a developer workspace or prompt. Per-step verdicts are in each attempt's
 `result.json` (`functionality`) and `<run>/functionality/steps.json`; the run total is
-`<run>/functionality/summary.json`: {"working": N, "steps": M, "retries": R}.
+`<run>/functionality/summary.json`: {"working": N, "steps": M, "retries": R}, M being the
+run's step count.
 """
 import json
 from pathlib import Path
@@ -101,7 +102,7 @@ def step_records(store):
 def write_summary(store):
     """Write `<run>/functionality/steps.json` and `summary.json`; return the summary."""
     records = step_records(store)
-    summary = {'working': sum(record['verdict'] == 'working' for record in records), 'steps': len(records),
+    summary = {'working': sum(record['verdict'] == 'working' for record in records), 'steps': len(store.step_ids),
                'retries': sum(bool(record['retried']) for record in records)}
     directory = store.root / 'functionality'
     directory.mkdir(exist_ok=True)

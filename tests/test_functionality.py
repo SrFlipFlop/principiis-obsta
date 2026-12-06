@@ -91,6 +91,11 @@ class FunctionalityEvaluator(unittest.TestCase):
         self.assertEqual([(s['step'], s['verdict'], s['retried']) for s in steps],
                          [('step-01', 'working', False), ('step-02', 'missing', True), ('step-03', 'working', True)])
 
+    def test_summary_steps_is_the_runs_step_count_even_before_every_step_is_judged(self):
+        self.develop('step-01', FakeFunctionality('working'))
+        summary = json.loads((self.store.root / 'functionality/summary.json').read_text())
+        self.assertEqual(summary, {'working': 1, 'steps': 3, 'retries': 0})
+
     def test_evaluator_output_never_reaches_a_developer_prompt_or_workspace(self):
         functionality = FakeFunctionality('missing', 'missing', 'working')
         self.develop('step-01', functionality)
