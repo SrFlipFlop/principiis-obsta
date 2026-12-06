@@ -82,18 +82,14 @@ def qualification_evidence(metadata, manifest):
 
 def check_requests_current(store, metadata):
     """The run still develops the published package's requests; no evaluator is involved."""
-    if (store.configuration.get('package_version') != metadata['version']
-            or any(metadata['files'].get(step['request']) !=
-                   store.configuration['frozen_files'][step['request']] for step in store.sequence['steps'])):
+    if not store.requests_match(metadata['version'], metadata['files']):
         raise ValueError('run is stale: new run needed')
 
 
 def check_current(store, published):
     metadata, _, declaration = published
     bound = store.binding
-    if (store.configuration.get('package_version') != metadata['version']
-            or any(metadata['files'].get(step['request']) !=
-                   store.configuration['frozen_files'][step['request']] for step in store.sequence['steps'])
+    if (not store.requests_match(metadata['version'], metadata['files'])
             or not bound or bound['version'] != declaration['version']
             or bound['manifest_sha256'] != metadata['private_bundle_sha256']):
         raise ValueError('run is stale: new run needed')

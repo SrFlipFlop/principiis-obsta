@@ -369,6 +369,12 @@ class RunStore:
         """The cumulative request text a developer sees at step index `through` (0-based)."""
         return cumulative_request((self.root / step['request']).read_text() for step in self.sequence['steps'][:through + 1])
 
+    def requests_match(self, package_version, files):
+        """Whether the run froze `package_version` and the same request bytes as `files` ({name: sha256})."""
+        frozen = self.configuration['frozen_files']
+        return (self.configuration.get('package_version') == package_version
+                and all(files.get(step['request']) == frozen[step['request']] for step in self.sequence['steps']))
+
     def development_files(self):
         """Inventory of development evidence, excluding later evaluations."""
         paths = [self.development / 'manual.json']
