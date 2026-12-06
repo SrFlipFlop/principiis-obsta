@@ -51,7 +51,7 @@ def write_condition(root, name, files):
         path.write_text(text)
 
 
-def make_run(root, inputs, condition, steps=1):
+def make_run(root, inputs, condition, steps=1, **options):
     sequence = {'id': 'fixture-app', 'version': '1', 'condition': condition,
                 'steps': [{'id': f'step-{n:02}', 'version': '1', 'sequence_version': '1',
                            'request': f'requests/{n:02}.txt'} for n in range(1, steps + 1)]}
@@ -59,7 +59,7 @@ def make_run(root, inputs, condition, steps=1):
                 for n in range(1, steps + 1)}
     return RunStore.create(root, {'run_name': root.name, 'run_mode': 'development-rehearsal', 'condition': condition},
                            {'sequence.json': json.dumps(sequence).encode(), 'runtime.json': b'{}',
-                            **requests, **inputs})
+                            **requests, **inputs}, **options)
 
 
 class Conditions(unittest.TestCase):

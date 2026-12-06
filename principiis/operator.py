@@ -73,7 +73,8 @@ def initialize(args, *, rehearsal=False):
     inputs = {'runtime.json': runtime_path.read_bytes(), **condition_inputs,
               'sequence.json': (json.dumps(sequence, indent=2) + '\n').encode(), **requests,
               **benchmark.start_files(args.application, metadata)}
-    store = RunStore.create(root, configuration, inputs)
+    store = RunStore.create(root, configuration, inputs,
+                            executable=benchmark.start_executables(args.application, metadata))
     try:
         if getattr(args, 'evaluator_manifest', None):
             from .assessment import bind

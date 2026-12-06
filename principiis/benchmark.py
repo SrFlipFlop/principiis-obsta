@@ -8,6 +8,7 @@ limits only evaluator binding, never how many requests a run develops (#132).
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 
@@ -152,6 +153,16 @@ def start_files(application, metadata, package=None):
                 raise ValueError('package content mismatch: ' + name)
             released['start/' + name[len(prefix):]] = content
     return released
+
+
+def start_executables(application, metadata, package=None):
+    """The run input names ('start/<path>') of starting files that are executable in the package."""
+    if 'start' not in metadata:
+        return []
+    package = Path(package) if package else directory(application)
+    prefix = metadata['start'] + '/'
+    return [('start/' + name[len(prefix):]) for name in sorted(metadata['files'])
+            if name.startswith(prefix) and os.access(package / name, os.X_OK)]
 
 
 def app_commands(metadata):

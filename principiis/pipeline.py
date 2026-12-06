@@ -76,7 +76,7 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
         workspace.mkdir()
         for name in store.start_files():  # The benchmark's frozen start, identical for every condition.
             (workspace / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(store.root / 'start' / name, workspace / name)
+            shutil.copy(store.root / 'start' / name, workspace / name)  # Keeps the executable bit.
     else:
         shutil.copytree(prior.snapshot, workspace, symlinks=True)
     (attempt.directory / 'request.txt').write_text(request)

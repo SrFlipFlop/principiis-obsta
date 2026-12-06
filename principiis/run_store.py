@@ -108,8 +108,12 @@ class RunStore:
     # ---- creation ---------------------------------------------------------
 
     @classmethod
-    def create(cls, root, configuration, inputs):
-        """Write frozen `inputs` ({relative name: bytes}) and the freeze manifest once."""
+    def create(cls, root, configuration, inputs, *, executable=()):
+        """Write frozen `inputs` ({relative name: bytes}) and the freeze manifest once.
+
+        The inputs named in `executable` (such as start files) are made executable, and listed
+        in the configuration as `executable_files`.
+        """
         root = Path(root).resolve()
         root.mkdir(parents=True, exist_ok=False)
         os.chmod(root, 0o700)
@@ -118,9 +122,13 @@ class RunStore:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
+            for name in executable:
+                os.chmod(root / name, (root / name).stat().st_mode | 0o111)
             if (root / 'runtime.json').exists():
                 os.chmod(root / 'runtime.json', 0o600)
             frozen = {name: digest(root / name) for name in inputs}
+            if executable:
+                configuration = dict(configuration, executable_files=sorted(executable))
             write_json(root / 'configuration.json', dict(configuration, controller=controller(), frozen_files=frozen))
             return cls.open(root)
         except BaseException:

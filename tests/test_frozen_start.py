@@ -1,6 +1,7 @@
 """A benchmark package may declare a frozen starting snapshot that seeds step 1 for every condition."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import unittest
 
@@ -77,6 +78,22 @@ class FrozenStart(unittest.TestCase):
         baseline = self.develop('baseline', start)
         treated = self.develop('treated', start, 'demo', definitions)
         self.assertEqual(tree(baseline), tree(treated))
+
+    def test_executable_start_files_stay_executable_in_the_run_and_the_step_one_workspace(self):
+        write_package(self.package, extra={'start/run.sh': '#!/bin/sh\necho hi\n'})
+        os.chmod(self.package / 'start/run.sh', 0o755)
+        metadata = benchmark.load('fixture-app', self.package)
+        start = benchmark.start_files('fixture-app', metadata, self.package)
+        executable = benchmark.start_executables('fixture-app', metadata, self.package)
+        self.assertEqual(executable, ['start/run.sh'])
+        inputs, record = conditions.freeze('c0-baseline')
+        store = make_run(self.base / 'run', {**inputs, **start}, record, executable=executable)
+        self.assertTrue(os.access(store.root / 'start/run.sh', os.X_OK))
+        self.assertFalse(os.access(store.root / 'start/app.py', os.X_OK))
+        pipeline.develop(store, 'step-01', retry=False, runtime=RecordingRuntime())
+        workspace = store.attempts_for('step-01')[-1].directory / 'workspace'
+        self.assertTrue(os.access(workspace / 'run.sh', os.X_OK))
+        self.assertFalse(os.access(workspace / 'app.py', os.X_OK))
 
     def test_the_run_freezes_the_start_so_tampering_is_detected(self):
         start = benchmark.start_files('fixture-app', benchmark.load('fixture-app', write_package(self.package)),
