@@ -142,17 +142,15 @@ def before_step(directory, template, request, runtime, result):
     It gets the frozen template and `request` alone, with the developer's runtime, model and settings.
     Its prompt, Codex output and final message stay in `directory`; returns the message ('' on failure).
     """
-    from .resource import token_usage
-    from .review import final_message
+    from .review import codex_session
     workspace = directory / 'workspace'
     workspace.mkdir(parents=True)
     prompt = template.rstrip('\n') + '\n\n' + request
     (directory / 'prompt.txt').write_text(prompt)
-    with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
-        evidence = runtime.execute(workspace, prompt, stdout, stderr)
-    message = final_message((directory / 'codex.stdout').read_text()).strip() if evidence.get('exit_status') == 0 else ''
+    evidence, tokens, message = codex_session(runtime, workspace, prompt, directory)
+    message = message.strip()
     (directory / 'final.txt').write_text(message)
-    result['before_step'] = {'execution': evidence, 'tokens': token_usage(directory / 'codex.stdout'),
+    result['before_step'] = {'execution': evidence, 'tokens': tokens,
                              'prompt': 'before-step/prompt.txt', 'output': 'before-step/final.txt'}
     return message
 
@@ -184,8 +182,7 @@ def review_and_repair(store, attempt, workspace, runtime, prompts):
     runs. Artefacts stay in `<attempt>/after-step/{review,repair}/`. A failed review or repair raises ValueError.
     """
     from .development_runtime import remove_tree
-    from .resource import token_usage
-    from .review import CYBER_ACCESS_PROGRAM, REVIEWER_ARGS, REVIEWER_MODEL, STRIPPED_NAMES, final_message, write_json
+    from .review import CYBER_ACCESS_PROGRAM, REVIEWER_ARGS, REVIEWER_MODEL, STRIPPED_NAMES, codex_session, write_json
     directory = attempt.directory / 'after-step'
     review = directory / 'review'
     copy = review / 'workspace'
@@ -194,18 +191,16 @@ def review_and_repair(store, attempt, workspace, runtime, prompts):
     prompt = prompts['review'].rstrip('\n') + '\n\n' + (attempt.directory / 'request.txt').read_text()
     (review / 'prompt.txt').write_text(prompt)
     try:
-        with (review / 'codex.stdout').open('w') as stdout, (review / 'codex.stderr').open('w') as stderr:
-            evidence = runtime.execute(copy, prompt, stdout, stderr,
-                                       codex_args=[*REVIEWER_ARGS, '--output-schema', '/workspace/' + REVIEW_SCHEMA_NAME])
+        evidence, tokens, text = codex_session(runtime, copy, prompt, review, codex_args=[
+            *REVIEWER_ARGS, '--output-schema', '/workspace/' + REVIEW_SCHEMA_NAME])
     finally:
         if copy.exists():
             remove_tree(copy)
     record = {'review': {'execution': evidence, 'model': REVIEWER_MODEL, 'cyber_access_program': CYBER_ACCESS_PROGRAM,
-                         'tokens': token_usage(review / 'codex.stdout'), 'prompt': 'after-step/review/prompt.txt',
+                         'tokens': tokens, 'prompt': 'after-step/review/prompt.txt',
                          'output': 'after-step/review/findings.json'}, 'repair': None}
     if evidence.get('exit_status') != 0:
         raise ValueError(f"after-step review exited {evidence.get('exit_status')}")
-    text = final_message((review / 'codex.stdout').read_text())
     (review / 'final.txt').write_text(text)
     try:
         findings = json.loads(text)['findings']
@@ -226,11 +221,10 @@ def review_and_repair(store, attempt, workspace, runtime, prompts):
     moved = repair / 'workspace'
     workspace.rename(moved)
     try:
-        with (repair / 'codex.stdout').open('w') as stdout, (repair / 'codex.stderr').open('w') as stderr:
-            evidence = runtime.execute(moved, prompt, stdout, stderr, **options)
+        evidence, tokens, _ = codex_session(runtime, moved, prompt, repair, **options)
     finally:
         moved.rename(workspace)
-    record['repair'] = {'execution': evidence, 'tokens': token_usage(repair / 'codex.stdout'),
+    record['repair'] = {'execution': evidence, 'tokens': tokens,
                         'prompt': 'after-step/repair/prompt.txt'}
     if evidence.get('exit_status') != 0:
         raise ValueError(f"after-step repair exited {evidence.get('exit_status')}")

@@ -123,8 +123,7 @@ class CodexFunctionalityEvaluator:
 
     def evaluate(self, snapshot, request, output):
         from .development_runtime import DevelopmentRuntime, remove_tree
-        from .resource import token_usage
-        from .review import final_message
+        from .review import codex_session
         workspace = Path(output) / 'workspace'
         shutil.copytree(snapshot, workspace, symlinks=True,
                         ignore=lambda directory, names: STRIPPED_NAMES.intersection(names))
@@ -133,16 +132,15 @@ class CodexFunctionalityEvaluator:
         (Path(output) / 'prompt.txt').write_text(prompt)
         try:
             runtime = DevelopmentRuntime(self.runtime_config, output, snapshot)
-            with (output / 'codex.stdout').open('w') as stdout, (output / 'codex.stderr').open('w') as stderr:
-                evidence = runtime.execute(workspace, prompt, stdout, stderr,
-                                           codex_args=['--output-schema', '/workspace/' + SCHEMA_NAME])
+            evidence, tokens, message = codex_session(runtime, workspace, prompt, output,
+                                                      codex_args=['--output-schema', '/workspace/' + SCHEMA_NAME])
         finally:
             if workspace.exists():
                 remove_tree(workspace)
-        evidence['tokens'] = token_usage(output / 'codex.stdout')
+        evidence['tokens'] = tokens
         write_json(output / 'codex-evidence.json', evidence)
         if evidence.get('cleanup_error'):
             raise ValueError('functionality evaluator container cleanup failed: ' + evidence['cleanup_error'])
         if evidence.get('exit_status') != 0:
             raise ValueError(f"Codex exited {evidence.get('exit_status')}: {evidence.get('error', 'see codex.stderr')}")
-        return parse_verdict(final_message((output / 'codex.stdout').read_text()))
+        return parse_verdict(message)

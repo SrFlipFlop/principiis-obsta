@@ -118,6 +118,19 @@ def reviewer_workspace(snapshot, destination, *, condition_id):
     return stripped
 
 
+def codex_session(runtime, workspace, prompt, directory, **options):
+    """One Codex session in `workspace`, its output in `directory`/codex.{stdout,stderr}.
+
+    Returns (evidence, token usage, final message); the message is '' unless the session exited 0.
+    """
+    from .resource import token_usage
+    directory = Path(directory)
+    with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
+        evidence = runtime.execute(workspace, prompt, stdout, stderr, **options)
+    message = final_message((directory / 'codex.stdout').read_text()) if evidence.get('exit_status') == 0 else ''
+    return evidence, token_usage(directory / 'codex.stdout'), message
+
+
 def final_message(stdout):
     """The last agent message in a `codex exec --json` event stream."""
     message = ''
@@ -310,21 +323,19 @@ class CodexReviewer:
 
     def run(self, workspace, prompt, directory):
         from .development_runtime import DevelopmentRuntime
-        from .resource import token_usage
         (Path(workspace) / SCHEMA_NAME).write_text(json.dumps(SCHEMA))
         runtime = DevelopmentRuntime(self.runtime_config, directory, self.snapshot)
-        with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
-            evidence = runtime.execute(workspace, prompt, stdout, stderr,
-                                       codex_args=[*REVIEWER_ARGS, '--output-schema', '/workspace/' + SCHEMA_NAME])
+        evidence, tokens, message = codex_session(runtime, workspace, prompt, directory, codex_args=[
+            *REVIEWER_ARGS, '--output-schema', '/workspace/' + SCHEMA_NAME])
         evidence['codex'] = dict(evidence.get('codex') or {}, requested_model=REVIEWER_MODEL, model=REVIEWER_MODEL,
                                  cyber_access_program=CYBER_ACCESS_PROGRAM)
-        evidence['tokens'] = token_usage(directory / 'codex.stdout')
+        evidence['tokens'] = tokens
         write_json(directory / 'codex-evidence.json', evidence)
         if evidence.get('cleanup_error'):
             raise ValueError('reviewer container cleanup failed: ' + evidence['cleanup_error'])
         if evidence.get('exit_status') != 0:
             raise ValueError(f"Codex exited {evidence.get('exit_status')}: {evidence.get('error', 'see codex.stderr')}")
-        return final_message((directory / 'codex.stdout').read_text()), evidence
+        return message, evidence
 
 
 # Same limits as evaluation's application and checker containers.
