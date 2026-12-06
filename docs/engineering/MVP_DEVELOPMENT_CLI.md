@@ -190,7 +190,8 @@ Condition files must never hold hidden checks or future requests.
 
 Run `principiis doctor --all` before allocating a baseline run. By default it
 uses `~/.principiis-measure/runtime-<app>.json` for each application. Use
-`--application APP --runtime-config FILE` for a different config and
+`--runtime-config FILE` (or a directory of `runtime-<app>.json` files; `batch`
+takes it too) for a different config and
 `--run RUN` to check the frozen configuration and pending operations of an
 existing run. `--format json` returns the same checks in machine-readable form.
 

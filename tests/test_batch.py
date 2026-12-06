@@ -215,6 +215,11 @@ class FifteenStepBenchmark(unittest.TestCase):
         self.assertIsNone(run.binding)
         self.assertEqual(len(RecordingFunctionality.requests), 15)
 
+    def test_batch_takes_a_runtime_config_file_or_directory(self):
+        args = operator.parser().parse_args(['batch', '--application', 'fixture-fifteen',
+                                             '--runtime-config', str(self.root)])
+        self.assertEqual(batch.doctor.runtime_path(args, 'fixture-fifteen'), self.root / 'runtime-fixture-fifteen.json')
+
     def test_doctor_needs_no_evaluator_for_a_batch(self):
         args = argparse.Namespace(runs_root=str(self.root / 'runs'), run=None,
                                   runtime_config=str(self.runtime), allow_draft=False)
