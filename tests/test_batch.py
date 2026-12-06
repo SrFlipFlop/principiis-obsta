@@ -62,6 +62,25 @@ class Batch(unittest.TestCase):
         self.assertEqual(self.commands, [('develop', 'step-01'), ('develop', 'step-01'),
                                          ('develop', 'step-02'), ('develop', 'step-03')])
 
+    def test_batch_runs_the_functionality_evaluator_and_retries_a_missing_feature_once(self):
+        from test_functionality import FakeFunctionality
+        functionality = FakeFunctionality('missing', 'working', 'missing', 'missing')
+        self.args.max_dev_attempts = 1
+
+        def execute(args):
+            self.assertTrue(args.functionality)
+            self.commands.append((args.command, args.step, args.retry))
+            store = operator.open_run(args)
+            pipeline.develop(store, args.step, retry=args.retry, runtime=FixtureRuntime(store.root / 'runtime.json'),
+                             functionality=functionality)
+
+        self.assertEqual(batch.advance(self.args, execute=execute), {'status': 'complete', 'developed': 3})
+        self.assertEqual(self.commands, [('develop', 'step-01', False), ('develop', 'step-01', True),
+                                         ('develop', 'step-02', False), ('develop', 'step-02', True),
+                                         ('develop', 'step-03', False)])
+        summary = json.loads((self.root / 'run/functionality/summary.json').read_text())
+        self.assertEqual(summary, {'working': 2, 'steps': 3, 'retries': 2})
+
     def test_interruption_leaves_run_resumable(self):
         def interrupt(args):
             self.execute(args)
@@ -113,6 +132,18 @@ class RecordingDevelopmentRuntime:
         return {'exit_status': 0}
 
 
+class RecordingFunctionality:
+    """Stands in for the functionality evaluator: every step works."""
+    requests = []
+
+    def __init__(self, *args):
+        pass
+
+    def evaluate(self, snapshot, request, output):
+        RecordingFunctionality.requests.append(request)
+        return {'verdict': 'working', 'reason': 'fixture'}
+
+
 class FifteenStepBenchmark(unittest.TestCase):
     """A benchmark with 15 requests and no evaluator runs all 15 through batch."""
 
@@ -127,6 +158,7 @@ class FifteenStepBenchmark(unittest.TestCase):
             (package / f'requests/{number:02}.txt').write_text(f'Request {number}: feature {number}.\n')
         (package / 'package.json').write_text(json.dumps({
             'id': 'fixture-fifteen', 'version': 'v1', 'steps': 15,
+            'app': {'prepare_command': None, 'app_command': ['sh', '-c', 'true']},
             'files': {f'requests/{number:02}.txt': digest(package / f'requests/{number:02}.txt')
                       for number in range(1, 16)}}))
         (self.root / 'auth.json').write_text('unused fixture credential')
@@ -136,8 +168,10 @@ class FifteenStepBenchmark(unittest.TestCase):
                                             'auth_file': str(self.root / 'auth.json'),
                                             'clean_runtime_review': 'engineering fixture'}))
         RecordingDevelopmentRuntime.requests = []
+        RecordingFunctionality.requests = []
         for patcher in (patch.object(batch.benchmark, 'BENCHMARKS', benchmarks),
-                        patch('principiis.development_runtime.DevelopmentRuntime', RecordingDevelopmentRuntime)):
+                        patch('principiis.development_runtime.DevelopmentRuntime', RecordingDevelopmentRuntime),
+                        patch('principiis.functionality.CodexFunctionalityEvaluator', RecordingFunctionality)):
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -153,6 +187,7 @@ class FifteenStepBenchmark(unittest.TestCase):
         self.assertEqual(len(RecordingDevelopmentRuntime.requests), 15)
         self.assertIn('Request 15: feature 15.', RecordingDevelopmentRuntime.requests[-1])
         self.assertIsNone(run.binding)
+        self.assertEqual(len(RecordingFunctionality.requests), 15)
 
     def test_doctor_needs_no_evaluator_for_a_batch(self):
         args = argparse.Namespace(runs_root=str(self.root / 'runs'), run=None,

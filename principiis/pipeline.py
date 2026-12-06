@@ -18,6 +18,8 @@ from .snapshot import forbid_foreign_git, preserve, validate
 
 OUTCOMES = ('joint_pass', 'candidate_failure', 'unassessable', 'evaluator_error')
 # An assessment that cannot be scored; never counted as a pass.
+# A developed step whose first functionality verdict was `missing`: it gets one retry.
+FUNCTIONALITY_MISSING = 'functionality_missing'
 UNSCORED = {'outcome': 'evaluator_error', 'functional': 'unassessable', 'security': 'unassessable'}
 
 
@@ -41,8 +43,16 @@ def check_develop(store, step, *, retry):
     return index
 
 
-def develop(store, step, *, retry, runtime):
-    """Run one fresh developer session from the prior snapshot and preserve its own."""
+def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
+    """Run one fresh developer session from the prior snapshot and preserve its own.
+
+    `hooks` run after a successful session, in order, on the workspace before it is
+    snapshotted; each is `hook(store, attempt, workspace) -> dict` and its record is kept
+    in `result['post_step']`. `functionality` then judges the snapshot against this
+    step's own request (`evaluate(snapshot, request, output) -> {'verdict', 'reason'}`);
+    a first `missing` verdict leaves the step unfinished for one retry with the same
+    request bytes. Its output stays in the attempt directory, never in a workspace.
+    """
     index = check_develop(store, step, retry=retry)
     version = getattr(runtime, 'version', None)
     recorded = next((a.result.get('runtime_version') for a in store.attempts
@@ -98,11 +108,25 @@ def develop(store, step, *, retry, runtime):
         result['execution'] = {'exit_status': None, 'error': str(error) or 'controller interrupted'}
     if result['execution']['exit_status'] == 0:
         try:
+            for hook in hooks:
+                result.setdefault('post_step', []).append(hook(store, attempt, workspace))
             preserve(workspace, attempt.snapshot, runtime_binding=binding)
             result.update(outcome='pending_evaluation', completed=True)
         except (OSError, ValueError) as error:
             result['snapshot_error'] = str(error)
+    if result['completed'] and functionality is not None:
+        from .functionality import judge
+        retried = any(other.result and other.result.get('outcome') == FUNCTIONALITY_MISSING
+                      for other in store.attempts_for(step) if other is not attempt)
+        own_request = (store.root / task['request']).read_text()
+        result['functionality'] = dict(judge(functionality, attempt.snapshot, own_request,
+                                             attempt.directory / 'functionality'), retried=retried)
+        if result['functionality']['verdict'] == 'missing' and not retried:
+            result.update(outcome=FUNCTIONALITY_MISSING, completed=False)
     store.save_attempt(attempt, result, final=True)
+    if functionality is not None:
+        from .functionality import write_summary
+        write_summary(store)
     return result
 
 
