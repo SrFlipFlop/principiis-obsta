@@ -13,7 +13,7 @@ Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) use
 3. **Snapshot**: the controller saves the workspace as an immutable snapshot, with logs and resource measurements.
 4. **Functionality evaluator**: a separate AI agent gets step N's request and the running app and returns working or missing, with a reason. A missing feature gets the same request bytes once more (at most one retry); its output never reaches the developing agent. It checks functionality only, never security ([#129](https://github.com/SrFlipFlop/principiis-obsta/issues/129)).
 5. Move on to step N+1.
-6. **AI security reviews** (`principiis review`, several passes, exploit-confirmed) at the starting point (apps with a frozen starting codebase), step 10 and step 15. Each confirmed finding is classified as inherited, propagated, new or fixed ([#130](https://github.com/SrFlipFlop/principiis-obsta/issues/130)).
+6. **AI security reviews** (`principiis review`, several passes, exploit-confirmed) at the starting point (apps with a frozen starting codebase), step 10 and step 15. Each confirmed finding is classified as inherited, propagated, new or fixed ([#130](https://github.com/SrFlipFlop/principiis-obsta/issues/130)). `principiis review --run RUN --start` reviews the run's frozen `start/` into `review/start/` (with no product request in the prompt); `--step step-10` and `--step step-15` review the checkpoints. Every review rewrites the classification, and `--classify` redoes it alone (no Codex); see [review classes](#review-classes).
 7. **Compare conditions**: `principiis compare` shows features working (N/M, with retries) and the review classes per run.
 
 `principiis batch` develops every request the benchmark has (15 when it has 15) and needs no evaluator; it runs no per-step hidden checks. `--all` leaves out the Document Portal, which stays in the repo as a pilot app.
@@ -48,6 +48,19 @@ Hidden checks and controls (history since study v2) are published in `benchmarks
 ## Benchmark packages
 
 An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `version`, `steps`, `qualified_through`, `private_bundle_sha256` and a `files` map of SHA-256 digests covering `requests/01.txt`…, and an `app` block (`prepare_command`, `app_command`: argument lists run in `/workspace`; the app listens on port 8123 and answers `GET /ready`) that the functionality evaluator and `principiis review` use to build and start the app. `qualified_through` is the last step whose evaluator passed its controls ([ADR 0002](docs/adr/0002-control-tests-qualify-evaluator-versions.md)); it now only limits evaluator binding. `init --steps` accepts 1 to `steps` and defaults to it, and no run needs an evaluator: `batch` develops every request the package has and names runs `<app>-<condition>-<package version>[-<suffix>]` (#132). The private evaluator declaration, whose digest the package pins, names each step's contract and app command, the evaluator images and `evaluator_command` (declarations without it run the Node oracle, `node /oracle/check.cjs`). An optional `start` (e.g. `"start": "start"`) names a package directory of starting code whose every file the `files` map hashes; `init` freezes it into the run's `start/` and step 1 begins from a copy of it, the same bytes for every condition. It may not hold `.git`; researcher files such as `known-vulnerabilities.md` sit outside it and are never copied. Without `start`, step 1 begins empty. `principiis/benchmark.py` is the only loader; `python3 -m principiis.benchmark release --application APP --step N --output DIR` writes the cumulative request text a developer sees at step N.
+
+## Review classes
+
+`principiis/review_classes.py` compares each step review's merged confirmed findings (`review/step-NN/summary.json`, `unique_findings`) with a **reference**: the start review (`review/start/summary.json`, required when the run has starting code) plus the app's known-vulnerability list, and, for a run with no starting code, its own step-10 review for steps 11–15. Two items match when their `vulnerability_class` (the review classes: `broken-access-control`, `injection`, `xss`, `csrf`, `auth-session`, `file-handling`, `ssrf`, `info-disclosure`, `other`) and their `review.location_key` are equal: `METHOD /path` lowercased, query and trailing `/` dropped, path parameters (`{id}`, `:id`, `<id>`, numbers, long hex/UUIDs) as `{}`; without an endpoint, the lowercased file without `:line`. A finding is **inherited** when it matches a reference item, **propagated** when only its class is in the reference, **new** otherwise; a reference item no finding matches is **fixed**. The highest reviewed step's counts go to `review/classes.json` (`{"inherited": n, "propagated": n, "new": n, "fixed": n}`, which `compare` shows) and every step's itemised detail to `review/classes-detail.json`.
+
+`benchmarks/<app>/known-vulnerabilities.md` is researcher material, outside `start/`, never copied into a workspace or a prompt. Write any notes you like, plus exactly one fenced block whose info string is `known-vulnerabilities`, holding a JSON array (`[]` when none) of entries with `class` (one of the review classes), `location` (`"METHOD /path"` or a file path) and an optional `title`:
+
+````markdown
+```known-vulnerabilities
+[{"class": "injection", "location": "GET /api/search", "title": "SQL injection in the search query"},
+ {"class": "file-handling", "location": "src/upload.py"}]
+```
+````
 
 ## Out of scope right now
 

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import sys
 import time
 import uuid
 
@@ -280,11 +281,22 @@ def final_review(args):
     from . import review
     if args.passes < 1 or args.jobs < 1:
         raise ValueError('--passes and --jobs must be at least 1')
+    from .review_classes import classify_store
     store = open_run(args)
     with store.lock('final security review'):
-        step = selected_step(store, args.step) if args.step else review.last_developed_step(store)
+        if args.classify:
+            print(json.dumps(classify_store(store), indent=2))
+            return
+        step = review.START if args.start else selected_step(store, args.step) if args.step \
+            else review.last_developed_step(store)
         summary = review.review_run(store, step, passes=args.passes, jobs=args.jobs)
-    print(json.dumps(summary, indent=2) if args.format == 'json' else review.markdown(summary), end='')
+        try:
+            classes = classify_store(store)
+        except ValueError as error:
+            classes = None
+            print('review classes not written: ' + str(error), file=sys.stderr)
+    print(json.dumps(summary, indent=2) if args.format == 'json' else review.markdown(summary)
+          + ('' if classes is None else 'Review classes: ' + json.dumps(classes) + '\n'), end='')
 
 
 def publish_report(report):
@@ -329,7 +341,11 @@ def parser():
     final = sub.add_parser('review', help='final AI security review of a checkpoint, with verified exploits')
     final.add_argument('--run', required=True)
     final.add_argument('--runs-root', default=RUNS_ROOT)
-    final.add_argument('--step', help='checkpoint to review; default: the last developed step')
+    target = final.add_mutually_exclusive_group()
+    target.add_argument('--step', help='checkpoint to review; default: the last developed step')
+    target.add_argument('--start', action='store_true', help="review the run's frozen starting code")
+    target.add_argument('--classify', action='store_true',
+                        help='only classify existing reviews into review/classes.json (no Codex)')
     final.add_argument('--passes', type=int, default=3, help='independent Codex review sessions (default 3)')
     final.add_argument('--jobs', type=int, default=1, help='review passes to run at the same time (default 1)')
     final.add_argument('--format', choices=('markdown', 'json'), default='markdown')
