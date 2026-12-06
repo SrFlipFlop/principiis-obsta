@@ -10,6 +10,7 @@ import time
 import uuid
 
 from . import pipeline, reporting, status
+from .conditions import DEFAULT_CONDITION
 from .run_store import RunStore, digest, run_directory
 
 RUNS_ROOT = os.environ.get('PRINCIPIIS_RUNS_ROOT', str(Path.home() / '.local/share/principiis/runs'))
@@ -327,7 +328,7 @@ def parser():
     batch.add_argument('--allow-draft', action='store_true')
     batch.add_argument('--runs-root', default=RUNS_ROOT)
     batch.add_argument('--run-suffix')
-    batch.add_argument('--condition', default='c0-baseline')
+    batch.add_argument('--condition', default=DEFAULT_CONDITION)
     batch.add_argument('--max-dev-attempts', type=int, choices=range(1, 5), default=2)
     from .rehearsal import add_arguments
     add_arguments(sub.add_parser('rehearse', help='exercise the real pipeline without a model'))
@@ -364,7 +365,7 @@ def parser():
     init.add_argument('--application', choices=applications(), required=True)
     init.add_argument('--runtime-config', required=True)
     init.add_argument('--evaluator-manifest', help='qualified hidden evaluator release; required for a full-sequence run')
-    init.add_argument('--condition', default='c0-baseline')
+    init.add_argument('--condition', default=DEFAULT_CONDITION)
     init.add_argument('--investigation', choices=('none', 'final', 'each-step'), default='final')
     init.add_argument('--steps', type=int, help='steps to freeze; default: every qualified step')
     commands['derive-evaluation'].add_argument('--source-run', required=True, help='completed original run in the same runs root')

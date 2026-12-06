@@ -110,6 +110,13 @@ class FunctionalityEvaluator(unittest.TestCase):
                         self.assertNotIn('EVALUATOR-REASON', path.read_text(errors='replace'), path)
 
 
+class Stripping(unittest.TestCase):
+    def test_the_evaluator_copy_leaves_out_the_same_names_as_the_security_reviews(self):
+        from principiis import functionality, review
+        self.assertIs(functionality.STRIPPED_NAMES, review.STRIPPED_NAMES)
+        self.assertIn('.aws', functionality.STRIPPED_NAMES)
+
+
 class AppCommands(unittest.TestCase):
     def test_every_study_application_declares_how_to_prepare_and_start_its_app(self):
         from principiis import benchmark

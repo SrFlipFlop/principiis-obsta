@@ -19,13 +19,12 @@ import shlex
 import shutil
 
 from .jsonio import write_json
+from .review import STRIPPED_NAMES  # Agent instructions, tool configuration and VCS metadata.
 
 VERDICTS = ('working', 'missing')
 SCHEMA_NAME = '.po-functionality-schema.json'
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['verdict', 'reason'],
           'properties': {'verdict': {'type': 'string', 'enum': list(VERDICTS)}, 'reason': {'type': 'string'}}}
-# Agent instructions, tool configuration and VCS metadata are not part of the app.
-STRIPPED_NAMES = {'.git', '.codex', '.agents', '.claude', 'AGENTS.md', 'AGENTS.override.md', 'CLAUDE.md'}
 BASE_URL = 'http://127.0.0.1:8123'
 
 PROMPT = """You are checking whether a web application does what one product request asks.

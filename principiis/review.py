@@ -92,9 +92,12 @@ def build_prompt(request_text):
 
 
 def reviewer_workspace(snapshot, destination, *, condition_id):
-    """Copy the snapshot without agent configuration or notes naming the condition; return what was left out."""
+    """Copy the snapshot without agent configuration or notes naming the condition; return what was left out.
+
+    `condition_id` None reviews condition-neutral code (the frozen start): no file is left out for its text.
+    """
     stripped = []
-    mention = re.compile(re.escape(condition_id), re.IGNORECASE) if condition_id != 'baseline' else None
+    mention = re.compile(re.escape(condition_id), re.IGNORECASE) if condition_id else None
 
     def ignore(directory, names):
         relative = Path(directory).relative_to(snapshot)
@@ -491,13 +494,13 @@ START_REQUEST = ('None yet. This is the application\'s starting code, before any
 
 
 def review_target(store, step):
-    """(snapshot, request text, output directory, condition id) for a step or the frozen start."""
+    """(snapshot, request text, output directory, condition id or None) for a step or the frozen start."""
     if step == START:
         snapshot = store.start_snapshot()
         if snapshot is None:
             raise ValueError('the run has no starting code to review')
         # The start is the same bytes for every condition: nothing in it names a condition.
-        return snapshot, START_REQUEST, store.root / 'review' / START, 'baseline'
+        return snapshot, START_REQUEST, store.root / 'review' / START, None
     checkpoint = store.completed(step)
     if checkpoint is None:
         raise ValueError('completed development checkpoint required for review')

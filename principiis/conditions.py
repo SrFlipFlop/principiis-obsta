@@ -24,6 +24,8 @@ import re
 
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / 'experiments'
+# The condition a run gets when none is chosen: the empty baseline.
+DEFAULT_CONDITION = 'c0-baseline'
 DEFINITION_KEYS = {'id', 'version', 'kind', 'description', 'before_step', 'after_step'}
 PROMPT_FILE = r'[a-z][a-z0-9-]*\.md'
 

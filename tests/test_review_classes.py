@@ -164,7 +164,7 @@ class StartReviewTests(unittest.TestCase):
             self.assertEqual(output, store.root / 'review/start')
             self.assertNotIn('Extend the app.', request_text)
             # The start is the same bytes for every condition, so it is reviewed as condition-neutral code.
-            self.assertEqual(condition_id, 'baseline')
+            self.assertIsNone(condition_id)
 
     def test_a_run_without_starting_code_has_no_start_to_review(self):
         with temporary_directory() as root:

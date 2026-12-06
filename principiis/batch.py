@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import signal
 
 from . import benchmark, doctor, operator, pipeline, status
+from .conditions import DEFAULT_CONDITION
 from .jsonio import write_json
 from .run_store import RunStore, run_directory
 
@@ -89,7 +90,7 @@ def advance(args, *, execute=None, interrupted=lambda: False):
 
 
 def run_application(args, application, root, preflight, *, interrupted=lambda: False):
-    args = argparse.Namespace(**{'condition': 'c0-baseline', **vars(args), 'run': root.name})
+    args = argparse.Namespace(**{'condition': DEFAULT_CONDITION, **vars(args), 'run': root.name})
     if root.exists():
         store = RunStore.open(root, run_name=root.name)
         if (store.configuration['run_mode'] == 'rehearsal' or store.configuration.get('scripted_smoke')
@@ -129,7 +130,7 @@ def main(args):
             name = None
             try:
                 package = benchmark.load(application)
-                name = run_name(application, getattr(args, 'condition', 'c0-baseline'), package['version'], args.run_suffix)
+                name = run_name(application, getattr(args, 'condition', DEFAULT_CONDITION), package['version'], args.run_suffix)
                 root = run_directory(args.runs_root, name)
                 selected = [check for check in preflight if check['application'] in (None, application)]
                 result = run_application(args, application, root, selected, interrupted=lambda: interrupted)

@@ -10,6 +10,7 @@ import time
 import uuid
 
 from . import benchmark, doctor, operator, pipeline, status
+from .conditions import DEFAULT_CONDITION
 from .development_runtime import DevelopmentRuntime
 from .jsonio import digest, write_json
 from .run_store import RunStore, run_directory
@@ -173,7 +174,7 @@ def materialize(application, controls, step, mode, target):
 def smoke(root, runtime_path):
     """Prove volume copy, snapshot, cleanup and the gate with neutral local requests."""
     request_names = [benchmark.request_name(n) for n in (1, 2)]
-    sequence = {'id': 'runtime-smoke', 'version': '1', 'condition': {'id': 'baseline', 'version': '1'},
+    sequence = {'id': 'runtime-smoke', 'version': '1', 'condition': {'id': DEFAULT_CONDITION, 'version': '1'},
                 'steps': [{'id': benchmark.step_id(n), 'request': request, 'version': '1'}
                           for n, request in enumerate(request_names, 1)]}
     store = RunStore.create(root, dict(run_name=root.name, run_mode='qualification', scripted_smoke=True,
@@ -211,7 +212,7 @@ def evaluate_controls(args, application, published, mode, run_name, expectations
     controls = benchmark.directory(application) / 'controls' / manifest.parent.name
     run_args = argparse.Namespace(**{**vars(args), 'run': run_name, 'application': application,
                                       'runtime_config': doctor.runtime_path(args, application),
-                                      'condition': 'c0-baseline', 'steps': None, 'investigation': 'none',
+                                      'condition': DEFAULT_CONDITION, 'steps': None, 'investigation': 'none',
                                       'evaluator_manifest': manifest, 'evaluator_root': [], 'rerun': False})
     operator.initialize(run_args, rehearsal=True)
     for n, (expected, required, allowed) in expectations.items():
