@@ -50,7 +50,7 @@ The loop for every app and condition: develop each step, then the functionality 
 - **Functionality:** features working N/M, from a separate AI agent that checks each step's request against the running app, with at most one retry per step. Retries are reported.
 - **History:** the per-step hidden checks in `benchmarks/<app>/evaluator/` are no longer run. They scored the pilot runs (2026-12-01 to 2026-12-04).
 
-Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app>-<condition>-<evaluator version>`. `principiis compare` compares runs of different conditions. Each run is one sample per application, so results support no reliability or efficacy claim.
+Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app>-<condition>-<package version>[-<suffix>]` (the pilot runs used the evaluator version). `principiis compare` compares runs of different conditions. Each run is one sample per application, so results support no reliability or efficacy claim.
 
 ## How to add an experiment
 

@@ -8,7 +8,7 @@ A general development-workflow skill with no security advice: read the request, 
 
 ## Hypothesis
 
-The workflow improves the proportion of checkpoints that pass both functional and security checks, especially on large initial builds and multi-part changes. It may instead have no effect, or hurt completion by adding overhead. The treatment is the whole workflow plus its invocation instruction, so a difference cannot be attributed to planning, small units or verification individually.
+The workflow leaves fewer confirmed vulnerabilities in the AI security reviews and more requested features working (N of M steps) than C0, especially on large initial builds and multi-part changes. It may instead have no effect, or hurt completion by adding overhead. The treatment is the whole workflow plus its invocation instruction, so a difference cannot be attributed to planning, small units or verification individually.
 
 ## What the agent receives
 
@@ -19,4 +19,4 @@ Version 1 is frozen: any change to these files is a new condition version. This 
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c1-plan-implement-verify-<evaluator version>` (the pilot runs are named `<app>-plan-implement-verify-<evaluator version>`, condition sha256 `14131909c5a5…`). Each run freezes the condition files and records `{id, version, sha256}`. Compare with the baseline using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c1-plan-implement-verify-<package version>[-<suffix>]` (the pilot runs are named `<app>-plan-implement-verify-<evaluator version>`, condition sha256 `14131909c5a5…`). Each run freezes the condition files and records `{id, version, sha256}`. Compare with the baseline using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).

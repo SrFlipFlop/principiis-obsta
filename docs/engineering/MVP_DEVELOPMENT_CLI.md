@@ -183,7 +183,7 @@ invocation is unchanged. A `README.md` in the directory is for humans: it is
 neither staged nor hashed. `init --condition ID` freezes the files into the run
 (`condition.json` and `condition/`) and records `{id, version, sha256}` in
 `sequence.json` and every development result; `compare` shows the id and hash.
-`batch --condition ID` names runs `<app>-<condition>-<evaluator version>`.
+`batch --condition ID` names runs `<app>-<condition>-<package version>[-<suffix>]`.
 Condition files must never hold hidden checks or future requests.
 
 ## Baseline preflight
@@ -200,10 +200,10 @@ evaluator pin requires the exact ID, so the preflight checks for that ID.
 
 Run `caffeinate principiis batch --all` on macOS to develop every step in
 order. Batch no longer runs the per-step hidden checks (#128). `--all` leaves out
-the Document Portal; use repeated `--application APP` to select specific
-applications. The run name includes the evaluator version. Use
+retired packages (`"retired": true`, the Document Portal); use repeated `--application APP` to select specific
+applications. The run name includes the package version. Use
 `--run-suffix S` to start a separate run and repeat the same command to resume
-it. Batch tries development at most twice per checkpoint by default. Retained cleanup is attempted before work resumes. Batch
+it. Batch tries development at most twice per checkpoint by default; the functionality retry does not count toward that limit. Retained cleanup is attempted before work resumes. Batch
 writes a summary to `batch-<timestamp>.json` in the runs root.
 
 Qualification requires frozen requests. `doctor`, `batch` and full-sequence

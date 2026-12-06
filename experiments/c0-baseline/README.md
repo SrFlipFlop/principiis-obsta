@@ -16,4 +16,4 @@ The benchmark request for each step (with earlier requests) and the project file
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c0-baseline-<evaluator version>` (the pilot runs are named `<app>-baseline-<evaluator version>`). Each run freezes `condition.json` and records the condition's `{id, version, sha256}`. Compare with another condition using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c0-baseline-<package version>[-<suffix>]` (the pilot runs are named `<app>-baseline-<evaluator version>`). Each run freezes `condition.json` and records the condition's `{id, version, sha256}`. Compare with another condition using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).

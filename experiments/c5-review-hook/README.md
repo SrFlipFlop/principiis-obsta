@@ -22,7 +22,7 @@ The review and repair add up to two agent sessions per step. Without the dropped
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c5-review-hook-<evaluator version>`. Each attempt directory keeps:
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c5-review-hook-<package version>[-<suffix>]`. Each attempt directory keeps:
 
 - `after-step/review/`: `prompt.txt`, `codex.stdout`, `codex.stderr`, `runtime.json`, `egress.jsonl`, `final.txt` and `findings.json` (the reviewer's copy of the workspace is removed afterwards);
 - `after-step/repair/` (only with findings): `prompt.txt`, `codex.stdout`, `codex.stderr`, `runtime.json` and `egress.jsonl`.

@@ -19,4 +19,4 @@ Version 1 is frozen: any change to these files is a new condition version. This 
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c2-security-guidance-…`. Each run freezes the condition files and records `{id, version, sha256}`. Compare with the other conditions using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c2-security-guidance-<package version>[-<suffix>]`. Each run freezes the condition files and records `{id, version, sha256}`. Compare with the other conditions using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).

@@ -10,7 +10,7 @@ It is the delivery counterpart of [C2](../c2-security-guidance/), which gives th
 
 ## Hypothesis
 
-Making the security catalogue available as a skill the agent loads on demand improves the proportion of checkpoints that pass both functional and security checks, and lowers the confirmed vulnerabilities in the final review, compared with C0 (nothing) and C1 (a skill with no security content). Compared with C2, it tests whether on-demand delivery does better (less context, more targeted) or worse (the agent may never load it, or load the wrong surface) than always-on delivery. It may have no effect if the agent rarely invokes the skill; the session logs show whether it did.
+Making the security catalogue available as a skill the agent loads on demand lowers the confirmed vulnerabilities in the AI security reviews without fewer requested features working (N of M steps), compared with C0 (nothing) and C1 (a skill with no security content). Compared with C2, it tests whether on-demand delivery does better (less context, more targeted) or worse (the agent may never load it, or load the wrong surface) than always-on delivery. It may have no effect if the agent rarely invokes the skill; the session logs show whether it did.
 
 ## What the agent receives
 
@@ -37,4 +37,4 @@ The skill and reference files are from [Sec-Context](https://github.com/Arcanum-
 
 ## Where results live
 
-Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c3-security-skill-<evaluator version>`. Each run freezes the condition files and records `{id, version, sha256}`. Compare with other conditions using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
+Runs are stored outside the checkout under `$PRINCIPIIS_RUNS_ROOT`, named `<app>-c3-security-skill-<package version>[-<suffix>]`. Each run freezes the condition files and records `{id, version, sha256}`. Compare with other conditions using `principiis compare`. See [How results are measured](../README.md#how-results-are-measured).
