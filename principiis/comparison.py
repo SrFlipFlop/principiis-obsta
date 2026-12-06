@@ -1,4 +1,22 @@
-"""Compare compatible run evidence without treating checkpoints as independent trials."""
+"""Compare runs of different conditions on the same frozen requests.
+
+Each report may carry two run records, both None when not yet produced:
+- `functionality`, from `<run>/functionality/summary.json`: {'working': N, 'steps': M, 'retries': R},
+  written by the functionality evaluator (#129);
+- `review_classes`, from `<run>/review/classes.json`: {'inherited': n, 'propagated': n, 'new': n, 'fixed': n},
+  written by the review classification (#130).
+"""
+import json
+from pathlib import Path
+
+REVIEW_CLASSES = ('inherited', 'propagated', 'new', 'fixed')
+RECORDS = {'functionality': 'functionality/summary.json', 'review_classes': 'review/classes.json'}
+
+
+def run_records(root):
+    """The run's functionality and review-class records, None where a record is absent."""
+    return {key: json.loads((Path(root) / path).read_text()) if (Path(root) / path).is_file() else None
+            for key, path in RECORDS.items()}
 
 
 def compare_reports(reports):
@@ -7,49 +25,30 @@ def compare_reports(reports):
     if any(report.get('run_mode') == 'rehearsal' or report.get('scripted_smoke') for report in reports):
         raise ValueError('cannot compare rehearsal scores')
     reference = reports[0]
-    if not reference.get('assessment_binding'):
-        raise ValueError('compared runs require a bound evaluator')
     required = (reference['application'], reference['package_sha256'],
-                reference['assessment_binding']['manifest_sha256'],
                 tuple(item['id'] for item in reference['checkpoints']))
     rows = []
     for report in reports:
-        binding = report.get('assessment_binding')
         actual = (report.get('application'), report.get('package_sha256'),
-                  binding.get('manifest_sha256') if binding else None,
                   tuple(item['id'] for item in report['checkpoints']))
         if report.get('run_mode') != 'qualification' or actual != required:
-            raise ValueError('compared runs require the same frozen application, requests and evaluator')
-        outcomes = []
-        for checkpoint in report['checkpoints']:
-            assessment = checkpoint.get('primary_assessment')
-            functional = assessment.get('functional') if assessment else None
-            security = assessment.get('security') if assessment else None
-            outcomes.append({'step': checkpoint['id'], 'functional': functional,
-                             'security': security, 'joint_pass': functional == security == 'pass',
-                             'assessment': assessment.get('outcome') if assessment else None})
+            raise ValueError('compared runs require the same frozen application and requests')
+        functionality = report.get('functionality') or {}
+        final_review = report.get('final_review') or {}
         rows.append({
             'run': report['run_name'], 'condition': report.get('condition'),
-            'joint_pass_checkpoints': sum(row['joint_pass'] for row in outcomes),
-            'functional_fail_checkpoints': sum(row['functional'] == 'fail' for row in outcomes),
-            'security_fail_checkpoints': sum(row['security'] == 'fail' for row in outcomes),
-            'unassessable_checkpoints': sum(row['functional'] not in ('pass', 'fail')
-                                             or row['security'] not in ('pass', 'fail') for row in outcomes),
-            'supplemental_verified_root_causes': len({cause
-                for entry in report.get('investigations', [])
-                if entry.get('artifact', '').endswith('/1/investigation.json')
-                for cause in entry.get('verified_root_causes') or []}),
-            'supplemental_unresolved_claims': sum(
-                sum(claim.get('status') == 'unresolved' for claim in entry.get('claims', []))
-                for entry in report.get('investigations', [])
-                if entry.get('artifact', '').endswith('/1/investigation.json')),
+            'developed_steps': sum(bool(item.get('completed')) for item in report['checkpoints']),
+            'features_working': functionality.get('working'),
+            'features_steps': functionality.get('steps'),
+            'functionality_retries': functionality.get('retries'),
+            'review_classes': report.get('review_classes'),
             # The final AI security review (principiis review), when one was run.
-            'final_review_confirmed': (report.get('final_review') or {}).get('confirmed_unique'),
-            'final_review_step': (report.get('final_review') or {}).get('step'),
-            'checkpoints': outcomes, 'resource_totals': report['resources']['totals'],
+            'final_review_confirmed': final_review.get('confirmed_unique'),
+            'final_review_step': final_review.get('step'),
+            'resource_totals': report['resources']['totals'],
         })
     return {'application': reference['application'], 'package_version': reference['package_version'],
-            'package_sha256': required[1], 'evaluator_manifest_sha256': required[2],
-            'complete': all(all(row['assessment'] is not None for row in run['checkpoints']) for run in rows),
+            'package_sha256': required[1],
+            'complete': all(run['developed_steps'] == len(required[2]) for run in rows),
             'runs': rows,
-            'interpretation': 'Checkpoints within an application are dependent; these counts are descriptive, not independent samples.'}
+            'interpretation': 'One run per application and condition; these counts are descriptive, not independent samples.'}

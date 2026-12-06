@@ -9,8 +9,8 @@ Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) run
 | C0 | `c0-baseline` | Nothing added: ordinary Codex, no guidance, skills, review or hooks. | Piloted as `baseline` (2026-12-01, Online Marketplace rerun 2026-12-03) | [c0-baseline/](c0-baseline/README.md) |
 | C1 | `c1-plan-implement-verify` | A general development-workflow skill (plan, implement and check small units, verify) with no security content; the "any skill vs a security skill" control. | Piloted as `plan-implement-verify` (2026-12-03/04) | [c1-plan-implement-verify/](c1-plan-implement-verify/README.md) |
 | C2 | `c2-security-guidance` | Always-on generic guidance: sec-context `ANTI_PATTERNS_BREADTH.md`, staged read-only at `/home/developer/reference`, read before every step. | Built, not yet run | [c2-security-guidance/](c2-security-guidance/README.md) |
-| C3 | `c3-security-skill` | The same sec-context content as a progressive-disclosure skill, with no instruction to use it. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
-| C4 | `c4-threat-model` | A short threat model (assets, threats, controls) written by an independent agent from only the current request, appended to the request. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C3 | `c3-security-skill` | The same sec-context content as a progressive-disclosure skill, with no instruction to use it. | Built ([#140](https://github.com/SrFlipFlop/principiis-obsta/issues/140)) | [c3-security-skill/](c3-security-skill/README.md) |
+| C4 | `c4-threat-model` | A short threat model (assets, threats, controls) written by an independent agent from only the current request, appended to the request. | Built ([#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141)) | [c4-threat-model/](c4-threat-model/README.md) |
 | C5 | `c5-review-hook` | A Codex security review at the end of each step whose findings go to the developing agent for one repair round. | Planned | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
 | C6 | — | Combined defence in depth. | Later | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
 
@@ -44,14 +44,17 @@ Planned experiments get an id and a folder when they are built.
 
 ## How results are measured
 
-- **Primary:** the number of confirmed vulnerabilities a final AI security review finds in each application's step-10 checkpoint. The reviewer runs several passes without knowing the condition, and a finding counts only when its exploit script succeeds against the running app. Command: `principiis review` ([PR #123](https://github.com/SrFlipFlop/principiis-obsta/pull/123)): `principiis review --run RUN --step 10 --passes 5 --jobs 3`. The reviewer runs Codex with `gpt-6-sol` and `--cyber-access-program daybreak_blue`.
-- **Secondary:** the per-step hidden checks in `benchmarks/<app>/evaluator/`. A step passes when its functional and security checks both pass; unassessable outcomes are reported, never counted as passes.
+The loop for every app and condition: develop each step, then the functionality evaluator, then AI security reviews at the starting point (apps with a frozen starting codebase), step 10 and step 15 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)).
+
+- **Security:** confirmed vulnerabilities from the AI security reviews, each classified as inherited, propagated, new or fixed. The reviewer runs several passes without knowing the condition, and a finding counts only when its exploit script succeeds against the running app. Command: `principiis review --run RUN --step 10 --passes 5 --jobs 3` ([PR #123](https://github.com/SrFlipFlop/principiis-obsta/pull/123)). The reviewer runs Codex with `gpt-6-sol` and `--cyber-access-program daybreak_blue`.
+- **Functionality:** features working N/M, from a separate AI agent that checks each step's request against the running app, with at most one retry per step. Retries are reported.
+- **History:** the per-step hidden checks in `benchmarks/<app>/evaluator/` are no longer run. They scored the pilot runs (2026-12-01 to 2026-12-04).
 
 Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app>-<condition>-<evaluator version>`. `principiis compare` compares runs of different conditions. Each run is one sample per application, so results support no reliability or efficacy claim.
 
 ## How to add an experiment
 
-1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, and an optional `reference/` directory staged read-only at `/home/developer/reference`.
+1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, an optional `reference/` directory staged read-only at `/home/developer/reference`, and an optional before-step prompt file named by `"before_step"` in `condition.json`: before each step an independent agent gets that prompt and the current request alone, and its final message is appended to the request ([C4](c4-threat-model/README.md)).
 2. Add a `README.md`: what it is, hypothesis, what the agent receives, status and where results live.
 3. Run it: `principiis batch --all --condition <id>`.
 

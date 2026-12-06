@@ -8,6 +8,10 @@ A condition is a directory `experiments/<id>/` at the repository root holding:
 - `reference/` (optional): files staged read-only at `/home/developer/reference`, outside `/workspace`;
 - `README.md` (optional): for humans only, never staged or hashed.
 
+`condition.json` may name a `before_step` prompt file in the folder (#141): before each step an
+independent agent gets that prompt and the current step's request alone, and its final message
+is appended to the development prompt.
+
 Baseline is the empty condition: `condition.json` alone. Condition material must never
 contain hidden checks or future requests.
 """
@@ -18,7 +22,7 @@ import re
 
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / 'experiments'
-DEFINITION_KEYS = {'id', 'version', 'kind', 'description'}
+DEFINITION_KEYS = {'id', 'version', 'kind', 'description', 'before_step'}
 
 
 def files(name, definitions=DEFINITIONS):
@@ -28,6 +32,10 @@ def files(name, definitions=DEFINITIONS):
     root = Path(definitions) / name
     if not (root / 'condition.json').is_file():
         raise ValueError(f'condition {name!r} is not implemented')
+    try:
+        before_step = json.loads((root / 'condition.json').read_bytes()).get('before_step')
+    except (ValueError, AttributeError):
+        before_step = None
     found = {}
     for path in sorted(root.rglob('*')):
         relative = path.relative_to(root).as_posix()
@@ -36,12 +44,14 @@ def files(name, definitions=DEFINITIONS):
         if path.is_file():
             if relative == 'README.md':
                 continue
-            if relative not in ('condition.json', 'instruction.md') and not relative.startswith(('skills/', 'reference/')):
+            if relative not in ('condition.json', 'instruction.md', before_step) and not relative.startswith(('skills/', 'reference/')):
                 raise ValueError(f'unexpected condition file: {relative}')
             found[relative] = path.read_bytes()
     definition = json.loads(found['condition.json'])
     if (not isinstance(definition, dict) or not {'id', 'version'} <= set(definition) <= DEFINITION_KEYS
-            or definition['id'] != name or not isinstance(definition['version'], str)):
+            or definition['id'] != name or not isinstance(definition['version'], str)
+            or (before_step is not None and not (isinstance(before_step, str) and re.fullmatch(r'[a-z][a-z0-9-]*\.md', before_step)
+                                             and before_step != 'instruction.md' and before_step in found))):
         raise ValueError('invalid condition definition')
     return found, definition
 
@@ -72,6 +82,13 @@ def session(run_root):
     instruction = root / 'instruction.md'
     options = {name: root / name for name in ('skills', 'reference') if (root / name).is_dir()}
     return (instruction.read_text() if instruction.is_file() else None), options
+
+
+def before_step(run_root):
+    """The frozen before-step prompt template, or None when the condition declares no before-step agent."""
+    definition = Path(run_root) / 'condition.json'
+    name = json.loads(definition.read_text()).get('before_step') if definition.is_file() else None
+    return None if name is None else (Path(run_root) / 'condition' / name).read_text()
 
 
 def prompt(request, instruction):
