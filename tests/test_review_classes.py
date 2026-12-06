@@ -120,13 +120,15 @@ class ClassifyRunTests(unittest.TestCase):
             self.assertEqual(counts(detail['steps']['step-10']), {'inherited': 1, 'propagated': 1, 'new': 0, 'fixed': 3})
             self.assertEqual(run_records(root)['review_classes'], result)
 
-    def test_without_a_start_steps_after_ten_compare_against_the_runs_own_step_ten_review(self):
+    def test_without_a_start_the_step_ten_review_only_marks_later_findings_propagated(self):
         with temporary_directory() as root:
             write_summary(root, 'step-10', summary('step-10', group('xss', 'POST /a'), group('csrf', 'POST /b')))
             write_summary(root, 'step-15', summary('step-15', group('xss', 'POST /a'), group('xss', 'POST /c'),
                                                    group('ssrf', 'POST /fetch')))
             result = review_classes.classify_run(root, has_start=False, known_text=None)
-            self.assertEqual(result, {'inherited': 1, 'propagated': 1, 'new': 1, 'fixed': 1})
+            # The run's own step-10 review only feeds the propagated check: xss at /a (same place as at
+            # step 10) and at /c are both propagated, never inherited; csrf gone by step 15 is not fixed.
+            self.assertEqual(result, {'inherited': 0, 'propagated': 2, 'new': 1, 'fixed': 0})
             detail = json.loads((Path(root) / 'review/classes-detail.json').read_text())
             self.assertEqual(counts(detail['steps']['step-10']), {'inherited': 0, 'propagated': 0, 'new': 2, 'fixed': 0})
             self.assertEqual(detail['steps']['step-15']['reference'], ['step-10'])

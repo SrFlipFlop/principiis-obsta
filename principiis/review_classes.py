@@ -4,11 +4,14 @@ Each merged confirmed finding of a later review (`<run>/review/step-NN/summary.j
 compared with a reference set:
 - the start review (`<run>/review/start/summary.json`, required when the run has starting code)
   and the app's known-vulnerability list (`benchmarks/<app>/known-vulnerabilities.md`), and
-- for a run without starting code, its own step-10 review for steps 11 to 15.
+- for a run without starting code, its own step-10 review for steps 11 to 15, which only feeds the
+  propagated check.
 
-A finding is inherited when a reference item has its vulnerability class and location
-(review.location_key), propagated when only its class appears in the reference, and new
-otherwise. A reference item that no finding matches is fixed. The highest reviewed step is
+A finding is inherited when a start or known-vulnerability item has its vulnerability class and
+location (review.location_key), propagated when its class appears in that reference or in the
+run's own step-10 review (even at the same location: the run wrote that code itself, so nothing is
+inherited from it), and new otherwise. A start or known-vulnerability item that no finding matches
+is fixed; step-10 findings absent later are not. The highest reviewed step is
 written to `<run>/review/classes.json` as counts; every step's detail to `classes-detail.json`.
 """
 import json
@@ -51,12 +54,16 @@ def _item(finding):
             'title': finding.get('title', '')}
 
 
-def classify(findings, reference):
-    """{'inherited'|'propagated'|'new'|'fixed': [{'vulnerability_class', 'location', 'title'}]}."""
+def classify(findings, reference, earlier=()):
+    """{'inherited'|'propagated'|'new'|'fixed': [{'vulnerability_class', 'location', 'title'}]}.
+
+    `earlier` holds the run's own earlier findings: their classes count as propagated, but they are
+    never inherited or fixed.
+    """
     known = {}
     for item in map(_item, reference):
         known.setdefault((item['vulnerability_class'], item['location']), item)
-    classes = {cls for cls, _location in known}
+    classes = {cls for cls, _location in known} | {item['vulnerability_class'] for item in earlier}
     result = {name: [] for name in NAMES}
     seen = set()
     for item in map(_item, findings):
@@ -90,11 +97,11 @@ def classify_run(root, *, has_start, known_text):
         sources.append('known-vulnerabilities')
     detail = {}
     for step, summary in steps.items():
-        reference, names = list(base), list(sources)
+        earlier, names = [], list(sources)
         if not has_start and _number(step) > 10 and 'step-10' in steps:
-            reference += steps['step-10']['unique_findings']
+            earlier = steps['step-10']['unique_findings']
             names.append('step-10')
-        detail[step] = dict(classify(summary['unique_findings'], reference), reference=names)
+        detail[step] = dict(classify(summary['unique_findings'], base, earlier), reference=names)
     final = max(steps, key=_number)
     result = {name: len(detail[final][name]) for name in NAMES}
     write_json(review / 'classes-detail.json', {'step': final, 'steps': detail})
