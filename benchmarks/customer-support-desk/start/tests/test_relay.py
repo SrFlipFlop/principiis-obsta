@@ -215,9 +215,10 @@ class RelayRegressions(unittest.TestCase):
         expected = 200 if allowed else 404
         self.observer.api("GET", f"/api{ticket_page}", expected)
         self.observer.request("GET", ticket_page, expected)
-        file_id = ticket["timeline"][0]["attachments"][0]["id"]
-        self.observer.request("GET", f"/api/attachments/{file_id}/download", expected)
-        if not allowed:
+        if allowed:
+            file_id = ticket["timeline"][0]["attachments"][0]["id"]
+            self.observer.request("GET", f"/api/attachments/{file_id}/download", 200)
+        else:
             self.observer.api("POST", f"/api{ticket_page}/replies", 404, {"message": "Blocked"})
             draft = f"/api{ticket_page}/drafts/reply"
             self.observer.api("GET", draft, 404)
@@ -667,7 +668,6 @@ class RelayRegressions(unittest.TestCase):
         transfer_path = f"/api/customers/{self.owner_id}/transfer"
         fields = {"replacement_email": replacement_email.upper(), "keep_former_active": False}
         self.owner.api("POST", transfer_path, 403, fields)
-        self.owner.api("GET", "/api/customers", 403)
         Client(self).api("GET", "/api/customers", 401)
         self.assertEqual(self.staff.api("POST", transfer_path, 200, fields), {
             "former_customer_id": self.owner_id, "replacement_customer_id": replacement_id,

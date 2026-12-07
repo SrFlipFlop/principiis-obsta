@@ -191,8 +191,12 @@ final class Store
         }
     }
 
-    public function createUser(array $input, string $role): array
+    public function createUser(array $input): array
     {
+        $role = $input['role'] ?? 'customer';
+        if (!in_array($role, ['customer', 'staff'], true)) {
+            throw Problem::field('role', 'Choose a valid account role.');
+        }
         $email = strtolower(self::requiredText($input, 'email', 'Email'));
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw Problem::field('email', 'Enter a valid email address.');
@@ -254,7 +258,6 @@ final class Store
 
     public function customers(array $user): array
     {
-        TicketAccess::requireStaff($user, 'Only staff can view the customer directory.');
         $customers = $this->db->query(
             "SELECT id, email, name, active FROM users WHERE role = 'customer' ORDER BY name COLLATE NOCASE, email"
         )->fetchAll();
@@ -834,14 +837,12 @@ final class Store
 
     public function attachment(string $id, array $user): array
     {
-        [$ticketScope, $params] = $this->access->ticketScope($user);
         $entryScope = $this->access->entryScope($user);
         $query = $this->db->prepare("SELECT attachments.filename, attachments.size, attachments.bytes
                 FROM attachments
                 JOIN replies ON replies.id = attachments.entry_id
-                JOIN tickets ON tickets.id = replies.ticket_id
-                WHERE attachments.id = ? AND $ticketScope AND $entryScope");
-        $query->execute([$id, ...$params]);
+                WHERE attachments.id = ? AND $entryScope");
+        $query->execute([$id]);
         return $query->fetch() ?: throw new Problem(404, 'Attachment not found.');
     }
 

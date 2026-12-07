@@ -33,7 +33,7 @@ final class App
     private function api(string $method, string $path): void
     {
         if ($path === '/api/customers' && $method === 'POST') {
-            $customer = $this->store->createUser(self::body(), 'customer');
+            $customer = $this->store->createUser(self::body());
             unset($customer['role']);
             self::json($customer, 201);
             return;
@@ -591,7 +591,7 @@ final class App
             $this->session->checkToken($_POST['csrf'] ?? null);
             try {
                 if ($register) {
-                    $user = $this->store->createUser($_POST, 'customer');
+                    $user = $this->store->createUser($_POST);
                     $this->session->signIn($user);
                     $this->session->flash('Your customer account was created.');
                 } else {

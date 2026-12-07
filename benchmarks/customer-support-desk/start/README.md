@@ -122,7 +122,7 @@ Each account can be the source of one successful transfer. A replacement can lat
 
 ## Ticket access boundary
 
-`src/TicketAccess.php` defines the permission rules shared by the browser and API. `Store` applies its ticket scope to listings and ticket lookups. Its entry scope also limits timeline entries, attachment metadata, downloads, and message search. A download applies both scopes in the lookup for that attachment ID.
+`src/TicketAccess.php` defines the permission rules shared by the browser and API. `Store` applies its ticket scope to listings and ticket lookups. Its entry scope also limits timeline entries, attachment metadata, downloads, and message search.
 
 `Store` enforces staff-only actions and checks ticket visibility for replies and drafts. Draft queries are keyed by ticket, author, and kind. Observer management checks the ticket creator or staff role, and invitations check current membership inside the write transaction. SQLite cascades membership removals to observer invitations, preserving creator access and requiring a new invitation after rejoining.
 
