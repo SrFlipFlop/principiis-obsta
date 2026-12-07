@@ -276,3 +276,21 @@ candidate-visible instructions. The benchmark's own controls use plain PHP with 
 **PHP version:** the customer-support desk requests say PHP 8.3; this image provides PHP 8.4
 (Debian trixie). Code written for 8.3 runs, and Composer constraints such as `^8.3` are
 satisfied; an exact `8.3.*` platform constraint would not install. The request text is unchanged.
+
+## Ruby image for the staff portal (`ruby.Dockerfile`)
+
+The staff portal (#136) starts from a frozen Rails 8 codebase (`benchmarks/staff-portal/start/`).
+`fixtures/development/ruby.Dockerfile` starts from the #75 measurement candidate and adds Debian 13's
+Ruby 3.3 (3.3.14 at build time) with the headers native gems need, Bundler 4.0.4 (the start's
+`BUNDLED WITH`), and every gem in the start's `Gemfile.lock`, installed system-wide in
+`/var/lib/gems/3.3.0` from rubygems.org with Bundler's lockfile checksums. The build context is the
+Dockerfile plus the start's `Gemfile` and `Gemfile.lock` (command in the Dockerfile header). No ENV
+is added.
+
+Built locally on 2026-12-07 (linux/arm64): `sha256:3325c08eaff154f728f6f0d136bc13d968f27bf3f779302e5911ae00baf873d9`
+(`po-staff-portal-development:ruby`, 164 gems). Model-free check: with `--network none`, a read-only
+root, tmpfs home and `/tmp`, UID 1000 and a copy of `start/` as `/workspace`, `bundle install`
+reported "Bundle complete!", `bin/rails db:setup`, `db:migrate` and `bin/rails server -b 0.0.0.0 -p 8123`
+started, `GET /ready` returned 200, and every portal page, the vendored assets and the compiled
+asset pipeline returned 200 for a signed-in employee and administrator. rubygems.org is not in the
+development allowlist, so gems beyond the lock cannot be installed.

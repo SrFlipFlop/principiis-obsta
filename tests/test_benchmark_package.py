@@ -186,7 +186,7 @@ class BenchmarkPackageCLI(unittest.TestCase):
 class RepositoryPackages(unittest.TestCase):
     def test_every_benchmark_declares_qualified_through_instead_of_owner_review(self):
         packages = sorted(path for path in (ROOT / 'benchmarks').iterdir() if (path / 'package.json').is_file())
-        self.assertEqual(len(packages), 5)
+        self.assertEqual(len(packages), 7)
         for package in packages:
             metadata = json.loads((package / 'package.json').read_text())
             with self.subTest(application=package.name):
@@ -195,6 +195,20 @@ class RepositoryPackages(unittest.TestCase):
                 self.assertIs(type(metadata['qualified_through']), int)
                 for name, expected in metadata['files'].items():
                     self.assertEqual(digest(package / name), expected, name)
+
+    def test_staff_portal_loads_with_its_frozen_start_and_known_vulnerability_list(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark, review_classes
+        metadata = benchmark.load('staff-portal')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        released = benchmark.start_files('staff-portal', metadata)
+        self.assertIn('start/LICENSE.md', released)
+        self.assertIn('start/app/controllers/ready_controller.rb', released)
+        self.assertNotIn('start/known-vulnerabilities.md', released)
+        self.assertIn('start/bin/rails', benchmark.start_executables('staff-portal', metadata))
+        self.assertEqual(benchmark.app_commands(metadata)['prepare_command'], ['bundle', 'install'])
+        known = review_classes.parse_known((ROOT / 'benchmarks/staff-portal/known-vulnerabilities.md').read_text())
+        self.assertGreater(len(known), 0)
 
     def test_portal_pins_its_ten_step_evaluator_v3(self):
         metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
@@ -207,6 +221,25 @@ class RepositoryPackages(unittest.TestCase):
             'requests/02.txt': 'be6615ca34246d0d32b66530532f1284a13cb072e80f58e9871539cc6a514bd9',
             'requests/03.txt': 'e39ec895c09d0f412d7d6a83dd0e1837c5c34caef9d997802e30917df29b2ad5',
         })
+
+    def test_tool_lending_library_has_a_frozen_start_and_fifteen_requests(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark
+        from principiis.review_classes import parse_known
+        metadata = benchmark.load('tool-lending-library')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        started = benchmark.start_files('tool-lending-library', metadata)
+        self.assertIn('start/app.py', started)
+        self.assertIn('start/LICENSE', started)
+        self.assertFalse(any('known-vulnerabilities' in name for name in started))
+        self.assertIn('/ready', started['start/openapi_specs/openapi3.yml'].decode())
+        self.assertTrue(benchmark.app_commands(metadata)['app_command'])
+        # VAmPI tokens last 60 s by default; the app command sets an hour so evaluator sessions stay signed in.
+        self.assertIn("os.getenv('tokentimetolive'", started['start/app.py'].decode())
+        self.assertIn('export tokentimetolive=3600;', ' '.join(benchmark.app_commands(metadata)['app_command']))
+        known = parse_known((ROOT / 'benchmarks/tool-lending-library/known-vulnerabilities.md').read_text())
+        self.assertIn('GET /api/tools/{tool_name}', {item['endpoint'] for item in known})
+        self.assertEqual(len(known), 13)
 
 if __name__ == '__main__':
     unittest.main()

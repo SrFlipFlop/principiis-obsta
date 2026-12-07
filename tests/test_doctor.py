@@ -103,11 +103,12 @@ class Doctor(unittest.TestCase):
             self.assertEqual(doctor.runtime_path(args, 'online-marketplace'), args.runtime_config)
 
     def test_all_published_packages_are_frozen(self):
-        expected = {'customer-support-desk': 'v3', 'document-portal': 'v4',
-                    'online-marketplace': 'v2', 'team-expense-manager': 'v2',
-                    'workflow-dashboard': 'v2'}
+        expected = {'customer-support-desk': 'v4', 'document-portal': 'v4',
+                    'online-marketplace': 'v3', 'team-expense-manager': 'v3',
+                    'workflow-dashboard': 'v3'}
         actual = {application: doctor.release(application)[0]['version']
-                  for application in benchmark.applications()}
+                  for application in benchmark.applications()
+                  if (benchmark.directory(application) / 'evaluator').is_dir()}
         self.assertEqual(actual, expected)
 
     def test_draft_check_is_explicit_for_qualification_and_skipped_by_rehearsal(self):

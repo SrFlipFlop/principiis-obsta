@@ -1,0 +1,7 @@
+Request 4 — Ask to borrow a tool
+
+This is the heart of the library: one member asks to borrow another member's tool. POST /api/loans {tool_name, start_date, end_date, message?} creates a loan request and returns 201 with the loan: {id, tool_name, owner, borrower, start_date, end_date, status, message, created_at}. Dates are YYYY-MM-DD; the start may not be in the past, the end may not be before the start, and a loan lasts at most 14 days. New loans have status "requested". A member cannot borrow their own tool (400), and an unknown tool returns 404.
+
+The tool's owner answers with POST /api/loans/{id}/approve or POST /api/loans/{id}/decline, giving status "approved" or "declined". The borrower can withdraw with POST /api/loans/{id}/cancel while the loan is requested or approved, giving "cancelled". Each of these returns the updated loan; an action that does not fit the current status returns 409.
+
+GET /api/loans lists the loans the signed-in member is part of, as borrower or as owner, newest first; ?role=borrower or ?role=owner narrows the list. GET /api/loans/{id} returns one loan. All loan routes use bearer token sign-in.
