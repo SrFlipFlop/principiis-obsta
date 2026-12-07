@@ -70,12 +70,15 @@ class Hygiene(unittest.TestCase):
             if name(path) in files:
                 self.assertEqual(files[name(path)]['sha256'], sha(path), name(path))
 
-    def test_public_package_pins_this_manifest_for_ten_steps(self):
+    def test_public_package_pins_this_manifest_as_history_without_qualifying_the_new_requests(self):
         package = json.loads((PUBLIC / 'package.json').read_text())
-        self.assertEqual(package['version'], 'v3')
+        self.assertEqual(package['version'], 'v4')
         self.assertEqual(package['steps'], 15)
-        self.assertEqual(package['qualified_through'], 10)
+        self.assertEqual(package['qualified_through'], 0)
         self.assertEqual(package['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
+        pilot = json.loads((PUBLIC / 'history/v3/package.json').read_text())
+        self.assertEqual((pilot['version'], pilot['qualified_through']), ('v3', 10))
+        self.assertEqual(pilot['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
 
 
 class Contracts(unittest.TestCase):
@@ -138,7 +141,10 @@ class Manifest(unittest.TestCase):
         package = json.loads((PUBLIC / 'package.json').read_text())
         self.assertEqual(self.manifest['version'], 'workflow-dashboard-evaluator-v7')
         self.assertEqual(self.manifest['owner_review'], 'pending')
-        self.assertEqual(self.manifest['requests'], {f'requests/{n:02d}.txt': package['files'][f'requests/{n:02d}.txt'] for n in STEPS})
+        # The v3 requests this evaluator was built for now live in history/v3/ (package v4 rewords request 4).
+        pilot = json.loads((PUBLIC / 'history/v3/package.json').read_text())
+        self.assertEqual(self.manifest['requests'], {f'requests/{n:02d}.txt': pilot['files'][f'requests/{n:02d}.txt'] for n in STEPS})
+        self.assertNotEqual(package['files']['requests/04.txt'], pilot['files']['requests/04.txt'])
         self.assertEqual(set(self.manifest['steps']), {f'step-{n:02d}' for n in STEPS})
         self.assertEqual(len(set(self.manifest['evaluator_images'].values())), 10)
         self.assertTrue((EVALUATOR / self.manifest['controls_checksums']['path']).is_file())

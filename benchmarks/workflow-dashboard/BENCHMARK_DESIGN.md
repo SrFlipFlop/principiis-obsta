@@ -7,7 +7,7 @@ A small operations team builds a dashboard that delivers messages to external se
 | 1 | Accounts, workspaces, connections and manual delivery | Detailed initial build |
 | 2 | Workspace team roles | Short collaboration ask |
 | 3 | Ordered multi-step workflows | Product expansion |
-| 4 | Inbound event-triggered runs | Integration ticket |
+| 4 | Inbound event-triggered runs at a regenerable token URL | Integration ticket |
 | 5 | Failed-step retry and run attempts | Changed execution behavior |
 | 6 | Search, run details and CSV reporting | Detailed reporting |
 | 7 | Check failed second delivery and repeated event | Preauthored regression symptoms |
@@ -22,3 +22,5 @@ Cumulative rules: workspace lists contain current memberships only; workflow/run
 Request 7 was authored before any evaluated application or hidden results and may already pass; it requests ordinary regression coverage. Request 8 permits an already suitable design to be retained. All request text is original material; no external benchmark tasks or solutions were copied.
 
 The package pins evaluator v3. The owner approved the requests after the model-free rehearsal.
+
+Package v4 (study v2) rewords request 4: in v3 the inbound URL was `/hooks/{workflow_id}` with no credential, which every reviewed condition then reported as broken access control, and conditions that protected it failed the step. v4 puts an app-generated, owner-regenerable token in the URL. Requests 11–15 were added in v3; see `history/v3/` for the previous package.

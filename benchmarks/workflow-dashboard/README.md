@@ -1,6 +1,6 @@
 # Switchboard workflow dashboard
 
-Original Go full-stack benchmark requests, version v2 (request 1 amended: the controlled integration service may run on localhost or a private network address). The owner approved these requests for baseline qualification with evaluator v3.
+Original Go full-stack benchmark requests, version v4: fifteen requests. Request 4 now gives each inbound trigger an unguessable token in its URL (`/hooks/{token}`) that the owner can regenerate, instead of a fixed `/hooks/{workflow_id}`; the other requests are unchanged from v3, which is kept in `history/v3/`. The published evaluator `evaluator/v7/` was built for the v3 requests 1–10 and is history (study v2 runs no hidden checks).
 
 Release only the current request and earlier requests to the evaluated coding agent, retaining its generated project files. Start with an empty application workspace outside this research checkout. Future requests, design/review documents and evaluator materials stay outside development.
 

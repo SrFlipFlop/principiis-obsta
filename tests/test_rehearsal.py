@@ -172,9 +172,10 @@ class Rehearsal(unittest.TestCase):
     def test_workflow_regression_controls_are_in_full_rehearsal(self):
         from principiis import benchmark, doctor
         app = 'workflow-dashboard'
-        metadata, manifest, declaration = doctor.release(app)
+        _, manifest, declaration = doctor.release(app)
         controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, benchmark.qualified_through(metadata))
+        # Evaluator v7 is history for the v3 requests 1-10 it was built for; package v4 qualifies no step.
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, len(declaration['steps']))
         self.assertEqual(set(plan['many-workspaces']), {9})
         self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
         self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))
