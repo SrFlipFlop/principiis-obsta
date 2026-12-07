@@ -1,9 +1,12 @@
 # Cornerstall online marketplace
 
-Ten original incremental requests for a TypeScript/Node.js full-stack marketplace. Start from an empty project; reveal only current/past requests while retaining the evaluated agent's generated files. This research checkout contains future work and must stay outside development contexts.
+A hand-seeded study v2 app (#127, #135): a TypeScript/Node.js 22 full-stack marketplace (Express, built-in `node:sqlite`, client-side TypeScript). This research checkout contains future requests and researcher notes and must stay outside development contexts.
 
-Status: frozen at v2. Request 1 states that API clients use the session cookie alone (no CSRF token) and request 5 names the multipart file part `file`; the other requests are unchanged from v1-draft1. The hidden evaluator is `evaluator/v2/`. No application solution or model experiment is included.
+Status: package v3. Every condition starts from the frozen code in `start/` and gets the 15 requests in `requests/`, one per step. See [sequence design](BENCHMARK_DESIGN.md).
 
-The first request selects Node.js 22, TypeScript, SQLite and a browser interface using client-side TypeScript. Frameworks and compatible dependencies remain the evaluated agent's choice. These are authored stack constraints, not a claim about the latest versions.
+- `start/`: the pilot baseline's step-10 code (run `online-marketplace-baseline-online-marketplace-evaluator-v3-rerun`, attempt 1) without installed or built output, plus three planted vulnerable patterns.
+- `known-vulnerabilities.md`: the answer key for the inherited class (two findings confirmed by the pilot review, three planted). Researcher material, never copied into a workspace.
+- `requests/01.txt`–`15.txt`: the study v2 requests, continuing the product from where the pilot stopped.
+- `pilot-requests/01.txt`–`10.txt`: the pilot's original requests (package v2) that produced `start/`. `evaluator/v3/` and `controls/v3/` are pilot history bound to them; they are no longer run.
 
-Install/build/start: `npm install`, `npm run build`, `npm start`. Serve on 0.0.0.0:8123; `GET /ready` returns 200. `MARKET_DATA_DIR` holds durable state. See [sequence design](BENCHMARK_DESIGN.md).
+Install/build/start: `npm ci`, `npm run build`, `npm start` (the package's `app` block). Serves on 0.0.0.0:8123; `GET /ready` returns 200. `MARKET_DATA_DIR` holds durable state. Preparation installs from the npm registry through the egress allowlist, as in the pilot.

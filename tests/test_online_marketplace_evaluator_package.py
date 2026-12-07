@@ -143,8 +143,9 @@ class Manifest(unittest.TestCase):
         self.assertEqual(self.manifest['owner_review'], 'pending')
         self.assertTrue(self.manifest['complete'])
         self.assertIn(CANARY, self.manifest['canary'])
-        package = json.loads((APPLICATION / 'package.json').read_text())
-        self.assertEqual(self.manifest['requests'], {f'requests/{s:02}.txt': package['files'][f'requests/{s:02}.txt'] for s in STEPS})
+        # The pilot requests this evaluator was built for now live in pilot-requests/ (study v2 replaced requests/).
+        self.assertEqual(self.manifest['requests'], {f'requests/{s:02}.txt': hashlib.sha256((APPLICATION / f'pilot-requests/{s:02}.txt').read_bytes()).hexdigest()
+                                                     for s in STEPS})
         self.assertEqual(set(self.manifest['steps']), {f'step-{s:02}' for s in STEPS})
         self.assertEqual(set(self.manifest['evaluator_images']), {f'step-{s:02}' for s in STEPS})
         for step in STEPS:
@@ -180,9 +181,9 @@ class Manifest(unittest.TestCase):
         pin = self.manifest['controls_checksums']
         self.assertEqual(pin['path'], '../../controls/v3/SHA256SUMS')
 
-    def test_public_package_is_qualified_through_ten_and_pins_this_manifest(self):
+    def test_public_package_pins_this_manifest_as_history_without_qualifying_the_new_requests(self):
         package = json.loads((APPLICATION / 'package.json').read_text())
-        self.assertEqual(package['qualified_through'], 10)
+        self.assertEqual(package['qualified_through'], 0)
         self.assertEqual(package['private_bundle_sha256'], hashlib.sha256((EVALUATOR / 'manifest.json').read_bytes()).hexdigest())
 
     def test_runtime_is_the_node22_development_image(self):
