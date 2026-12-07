@@ -10,7 +10,7 @@ A condition is a directory `experiments/<id>/` at the repository root holding:
 
 `condition.json` may name a `before_step` prompt file in the folder (#141): before each step an
 independent agent gets that prompt and the current step's request alone, and its final message
-is appended to the development prompt. It may name `after_step` prompt files
+follows the development prompt as a `# Request Risks` section. It may name `after_step` prompt files
 `{"review": ..., "repair": ...}` (#142): after each step a security reviewer gets the review
 prompt and a stripped copy of the workspace, and its findings go to the developer for one repair.
 

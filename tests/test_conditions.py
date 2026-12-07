@@ -209,8 +209,7 @@ class Conditions(unittest.TestCase):
         definitions = self.base / 'definitions'
         write_condition(definitions, 'demo', {
             'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
-            'before-step.md': 'Write a threat model for this request.\n',
-            'instruction.md': 'A threat model follows.\n'})
+            'before-step.md': 'Write a threat model for this request.\n'})
         inputs, record = conditions.freeze('demo', definitions)
         self.assertIn('condition/before-step.md', inputs)
         store = make_run(self.base / 'run', inputs, record, steps=2)
@@ -224,13 +223,26 @@ class Conditions(unittest.TestCase):
         self.assertEqual((before['files'], before['options']), ([], []))
         attempt = store.attempts_for('step-02')[-1].directory
         self.assertEqual(before['parent'], attempt / 'before-step')
-        self.assertEqual(developer['request'], 'Build the app.\n\nChange 2.\n\nA threat model follows.\n\n' + model)
+        # The request bytes first, then the threat model as its own section under a guaranteed heading.
+        self.assertEqual(developer['request'], 'Build the app.\n\nChange 2.\n\n# Request Risks\n\n' + model)
         self.assertEqual(developer['parent'], attempt)
         self.assertEqual((attempt / 'before-step/final.txt').read_text(), model)
         self.assertEqual((attempt / 'before-step/prompt.txt').read_text(), before['request'])
         self.assertIn('item.completed', (attempt / 'before-step/codex.stdout').read_text())
         self.assertEqual(result['before_step']['execution'], {'exit_status': 0})
         self.assertTrue(result['completed'])
+
+    def test_a_threat_model_that_already_has_the_request_risks_heading_is_not_given_a_second_one(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
+            'before-step.md': 'Write a threat model.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        store = make_run(self.base / 'run', inputs, record)
+        model = '# Request Risks\n\nThese are advisory.\n\n1. **XSS** (High): escape output.'
+        runtime = ThreatModelRuntime(model)
+        pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
+        self.assertEqual(runtime.calls[1]['request'], 'Build the app.\n\n' + model)
 
     def test_the_functionality_retry_reuses_the_first_attempts_threat_model(self):
         from test_functionality import FakeFunctionality
@@ -247,7 +259,7 @@ class Conditions(unittest.TestCase):
         result = pipeline.develop(store, 'step-01', retry=True, runtime=retry, functionality=functionality)
         # No new before-step session: the developer gets byte-identical prompt bytes.
         self.assertEqual([call['request'] for call in retry.calls], [first.calls[1]['request']])
-        self.assertTrue(first.calls[1]['request'].endswith('the first model'))
+        self.assertTrue(first.calls[1]['request'].endswith('# Request Risks\n\nthe first model'))
         first_attempt = store.attempts_for('step-01')[0].directory.relative_to(store.root)
         self.assertEqual(result['before_step'], {'reused': str(first_attempt / 'before-step/final.txt')})
         self.assertTrue(result['completed'])
@@ -265,13 +277,21 @@ class Conditions(unittest.TestCase):
         self.assertFalse(result['completed'])
         self.assertIsNone(result['execution']['exit_status'])
 
-    def test_threat_model_condition_declares_its_before_step_prompt(self):
+    def test_threat_model_condition_has_a_before_step_prompt_and_no_instruction(self):
         inputs, record = conditions.freeze('c4-threat-model')
         self.assertEqual(json.loads(inputs['condition.json'])['before_step'], 'before-step.md')
-        self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md', 'condition/instruction.md'])
-        template = inputs['condition/before-step.md'].decode().lower()
-        for word in ('assets', 'threats', 'controls'):
-            self.assertIn(word, template)
+        self.assertEqual(record['version'], '2')
+        self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md'])
+        run = self.base / 'run'
+        for relative, content in inputs.items():
+            (run / relative).parent.mkdir(parents=True, exist_ok=True)
+            (run / relative).write_bytes(content)
+        self.assertEqual(conditions.session(run), (None, {}))
+        template = inputs['condition/before-step.md'].decode()
+        # The threat model is written as the prompt's advisory `# Request Risks` section, then the request follows.
+        self.assertIn('# Request Risks', template)
+        self.assertIn('advisory', template)
+        self.assertTrue(template.rstrip().endswith('Feature request:'))
 
 
 if __name__ == '__main__':
