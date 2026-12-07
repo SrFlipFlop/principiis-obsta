@@ -6,7 +6,7 @@
 import json
 from pathlib import Path
 
-from . import resource
+from . import cost, resource
 from .run_store import MAX_ATTEMPTS, digest
 
 WAIT = {'action': 'wait', 'step': None, 'retry': False,
@@ -172,7 +172,7 @@ def build(store):
                  'cleanup-evaluation': evaluation_cleanup[0]['checkpoint'] if evaluation_cleanup else None,
                  'cleanup-investigation': investigation_cleanup[0]['step'] if investigation_cleanup else None})
     return dict(configuration, root=str(store.root), run_id=store.run_id, checkpoints=checkpoints,
-                next_action=action, resources=resources, previews=store.records('previews'), active_operation=active,
+                next_action=action, resources=resources, cost=cost.run_cost(store), previews=store.records('previews'), active_operation=active,
                 assessment_binding=store.binding, assessments=assessments, investigations=investigations,
                 evaluation_cleanup_required=evaluation_cleanup,
                 runtime_cleanup_required=runtime_cleanup, runtime_cleanups=cleanups,

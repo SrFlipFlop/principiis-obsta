@@ -5,6 +5,7 @@ Each report may carry two run records, both None when not yet produced:
   written by the functionality evaluator (#129);
 - `review_classes`, from `<run>/review/classes.json`: {'inherited': n, 'propagated': n, 'new': n, 'fixed': n},
   written by the review classification (#130).
+Each run row also carries `cost`, every session's tokens and time by category (`principiis.cost`).
 """
 import json
 from pathlib import Path
@@ -46,6 +47,8 @@ def compare_reports(reports):
             'final_review_confirmed': final_review.get('confirmed_unique'),
             'final_review_step': final_review.get('step'),
             'resource_totals': report['resources']['totals'],
+            # Every session's tokens and time by category (principiis.cost), None when not computed.
+            'cost': report.get('cost'),
         })
     return {'application': reference['application'], 'package_version': reference['package_version'],
             'package_sha256': required[1],

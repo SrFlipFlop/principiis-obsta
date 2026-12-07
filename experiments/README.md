@@ -48,6 +48,7 @@ The loop for every app and condition: develop each step, then the functionality 
 
 - **Security:** confirmed vulnerabilities from the AI security reviews, each classified as inherited, propagated, new or fixed. The reviewer runs several passes without knowing the condition, and a finding counts only when its exploit script succeeds against the running app. Command: `principiis review --run RUN --step 10 --passes 5 --jobs 3` ([PR #123](https://github.com/SrFlipFlop/principiis-obsta/pull/123)). The reviewer runs Codex with `gpt-6-sol` and `--cyber-access-program daybreak_blue`.
 - **Functionality:** features working N/M, from a separate AI agent that checks each step's request against the running app, with at most one retry per step. Retries are reported.
+- **Cost:** tokens and session time per category (developer, C4 before-step, C5 review and repair, functionality evaluator), so each intervention's extra cost is measured separately; `principiis compare` shows it and writes `<run>/cost.json`.
 - **History:** the per-step hidden checks in `benchmarks/<app>/evaluator/` are no longer run. They scored the pilot runs (2026-12-01 to 2026-12-04).
 
 Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app>-<condition>-<package version>[-<suffix>]` (the pilot runs used the evaluator version). `principiis compare` compares runs of different conditions. Each run is one sample per application, so results support no reliability or efficacy claim.
