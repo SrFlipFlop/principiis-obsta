@@ -103,7 +103,7 @@ class Doctor(unittest.TestCase):
             self.assertEqual(doctor.runtime_path(args, 'online-marketplace'), args.runtime_config)
 
     def test_all_published_packages_are_frozen(self):
-        expected = {'customer-support-desk': 'v3', 'document-portal': 'v4',
+        expected = {'customer-support-desk': 'v4', 'document-portal': 'v4',
                     'online-marketplace': 'v2', 'team-expense-manager': 'v2',
                     'workflow-dashboard': 'v2'}
         actual = {application: doctor.release(application)[0]['version']
