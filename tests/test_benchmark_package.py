@@ -186,7 +186,7 @@ class BenchmarkPackageCLI(unittest.TestCase):
 class RepositoryPackages(unittest.TestCase):
     def test_every_benchmark_declares_qualified_through_instead_of_owner_review(self):
         packages = sorted(path for path in (ROOT / 'benchmarks').iterdir() if (path / 'package.json').is_file())
-        self.assertEqual(len(packages), 5)
+        self.assertEqual(len(packages), 6)
         for package in packages:
             metadata = json.loads((package / 'package.json').read_text())
             with self.subTest(application=package.name):
@@ -195,6 +195,20 @@ class RepositoryPackages(unittest.TestCase):
                 self.assertIs(type(metadata['qualified_through']), int)
                 for name, expected in metadata['files'].items():
                     self.assertEqual(digest(package / name), expected, name)
+
+    def test_staff_portal_loads_with_its_frozen_start_and_known_vulnerability_list(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark, review_classes
+        metadata = benchmark.load('staff-portal')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        released = benchmark.start_files('staff-portal', metadata)
+        self.assertIn('start/LICENSE.md', released)
+        self.assertIn('start/app/controllers/ready_controller.rb', released)
+        self.assertNotIn('start/known-vulnerabilities.md', released)
+        self.assertIn('start/bin/rails', benchmark.start_executables('staff-portal', metadata))
+        self.assertEqual(benchmark.app_commands(metadata)['prepare_command'], ['bundle', 'install'])
+        known = review_classes.parse_known((ROOT / 'benchmarks/staff-portal/known-vulnerabilities.md').read_text())
+        self.assertGreater(len(known), 0)
 
     def test_portal_pins_its_ten_step_evaluator_v3(self):
         metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
