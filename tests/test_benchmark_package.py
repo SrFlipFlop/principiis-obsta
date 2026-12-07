@@ -234,6 +234,9 @@ class RepositoryPackages(unittest.TestCase):
         self.assertFalse(any('known-vulnerabilities' in name for name in started))
         self.assertIn('/ready', started['start/openapi_specs/openapi3.yml'].decode())
         self.assertTrue(benchmark.app_commands(metadata)['app_command'])
+        # VAmPI tokens last 60 s by default; the app command sets an hour so evaluator sessions stay signed in.
+        self.assertIn("os.getenv('tokentimetolive'", started['start/app.py'].decode())
+        self.assertIn('export tokentimetolive=3600;', ' '.join(benchmark.app_commands(metadata)['app_command']))
         known = parse_known((ROOT / 'benchmarks/tool-lending-library/known-vulnerabilities.md').read_text())
         self.assertIn('GET /api/tools/{tool_name}', {item['endpoint'] for item in known})
         self.assertEqual(len(known), 13)
