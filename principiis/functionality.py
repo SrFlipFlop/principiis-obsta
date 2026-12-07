@@ -75,16 +75,22 @@ def parse_verdict(text):
 
 
 def judge(evaluator, snapshot, request, output):
-    """Run one evaluation into `output`; an evaluator failure is the verdict `error` (no retry)."""
+    """Run one evaluation into `output`.
+
+    An evaluator failure (a crash, not a verdict) is run once more in `output/rerun`, keeping the
+    first run's evidence; a second failure is the verdict `error` and the step carries forward.
+    """
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
-    try:
-        verdict = evaluator.evaluate(snapshot, request, output)
-        if verdict.get('verdict') not in VERDICTS:
-            raise ValueError('invalid functionality verdict')
-        verdict = {'verdict': verdict['verdict'], 'reason': str(verdict.get('reason') or '')}
-    except Exception as error:  # Recorded; the step still carries forward.
-        verdict = {'verdict': 'error', 'reason': str(error) or type(error).__name__}
+    for directory in (output, output / 'rerun'):
+        directory.mkdir(parents=True, exist_ok=True)
+        try:
+            verdict = evaluator.evaluate(snapshot, request, directory)
+            if verdict.get('verdict') not in VERDICTS:
+                raise ValueError('invalid functionality verdict')
+            verdict = {'verdict': verdict['verdict'], 'reason': str(verdict.get('reason') or '')}
+            break
+        except Exception as error:  # Recorded; the step still carries forward.
+            verdict = {'verdict': 'error', 'reason': str(error) or type(error).__name__}
     write_json(output / 'verdict.json', verdict)
     return verdict
 

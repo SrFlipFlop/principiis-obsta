@@ -72,11 +72,36 @@ class FunctionalityEvaluator(unittest.TestCase):
 
     def test_evaluator_failure_is_recorded_and_does_not_retry(self):
         class Broken:
+            calls = 0
             def evaluate(self, snapshot, request, output):
+                self.calls += 1
                 raise OSError('docker went away')
-        result = self.develop('step-01', Broken())
+        broken = Broken()
+        result = self.develop('step-01', broken)
         self.assertEqual(result['functionality'], {'verdict': 'error', 'reason': 'docker went away', 'retried': False})
         self.assertTrue(result['completed'])
+        self.assertEqual(broken.calls, 2)
+        self.assertEqual(len(self.store.attempts_for('step-01')), 1)
+
+    def test_a_crashed_evaluation_is_run_once_more_and_its_evidence_kept(self):
+        # A transient evaluator crash (Codex exited 139 in the pilot) must not cost the step its verdict.
+        class Flaky:
+            def __init__(self):
+                self.outputs = []
+            def evaluate(self, snapshot, request, output):
+                self.outputs.append(Path(output))
+                (Path(output) / 'codex.stderr').write_text(f'call {len(self.outputs)}')
+                if len(self.outputs) == 1:
+                    raise ValueError('Codex exited 139: see codex.stderr')
+                return {'verdict': 'missing', 'reason': 'second look'}
+        flaky = Flaky()
+        result = self.develop('step-01', flaky)
+        self.assertEqual(result['functionality'], {'verdict': 'missing', 'reason': 'second look', 'retried': False})
+        self.assertEqual(result['outcome'], 'functionality_missing')
+        first, second = flaky.outputs
+        self.assertEqual(second, first / 'rerun')
+        self.assertEqual((first / 'codex.stderr').read_text(), 'call 1')
+        self.assertEqual(json.loads((first / 'verdict.json').read_text())['verdict'], 'missing')
 
     def test_summary_counts_working_steps_and_retries(self):
         functionality = FakeFunctionality('working', 'missing', 'missing', 'missing', 'working')
