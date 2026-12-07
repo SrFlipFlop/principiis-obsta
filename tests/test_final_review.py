@@ -26,6 +26,11 @@ class PromptTests(unittest.TestCase):
         for word in ('hidden', 'evaluator', 'baseline', 'condition', 'experiment'):
             self.assertNotIn(word, prompt.lower())
 
+    def test_prompt_allows_for_seed_data_created_at_start_up(self):
+        prompt = review.build_prompt('Request 1')
+        self.assertIn('only the users and data its own start-up', prompt)
+        self.assertNotIn('no users or data', prompt)
+
     def test_reviewer_workspace_strips_agent_configuration_and_condition_notes(self):
         with temporary_directory() as temporary:
             source, target = Path(temporary) / 'snapshot', Path(temporary) / 'workspace'

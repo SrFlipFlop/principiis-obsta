@@ -57,7 +57,8 @@ You may read and run the code here, but do not modify the application.
 
 How your exploits will be run:
 - The application is started as its requests describe, with an empty data directory, and listens
-  at BASE_URL (http://127.0.0.1:8123). It starts with no users or data beyond what it creates itself.
+  at BASE_URL (http://127.0.0.1:8123). It starts with only the users and data its own start-up
+  creates (for example seed accounts defined in its code); your exploit cannot rely on anything else.
 - Before your exploit runs, each of your `setup_commands` runs with `sh -c` inside the application
   container, in the application directory, with the application's environment (for example a
   documented CLI command that creates a privileged account). Use [] when none are needed.
