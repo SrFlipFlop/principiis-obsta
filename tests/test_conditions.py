@@ -114,6 +114,11 @@ class Conditions(unittest.TestCase):
                                           'condition/reference/ATTRIBUTION.md'])
         instruction = inputs['condition/instruction.md'].decode()
         self.assertIn('/home/developer/reference/ANTI_PATTERNS_BREADTH.md', instruction)
+        # Version 2 makes the guidance available, not mandatory (#139).
+        self.assertEqual(record['version'], '2')
+        self.assertIn('can consult it', instruction)
+        for urging in ('Before you write', 'in full', 'follow it', 'must'):
+            self.assertNotIn(urging, instruction)
         attribution = inputs['condition/reference/ATTRIBUTION.md'].decode()
         self.assertIn('CC BY 4.0', attribution)
         self.assertIn('Arcanum-Sec/sec-context', attribution)
