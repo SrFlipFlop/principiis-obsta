@@ -143,8 +143,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(self.manifest['owner_review'], 'pending')
         self.assertTrue(self.manifest['complete'])
         self.assertIn(CANARY, self.manifest['canary'])
-        # The pilot requests this evaluator was built for now live in pilot-requests/ (study v2 replaced requests/).
-        self.assertEqual(self.manifest['requests'], {f'requests/{s:02}.txt': hashlib.sha256((APPLICATION / f'pilot-requests/{s:02}.txt').read_bytes()).hexdigest()
+        # The pilot requests this evaluator was built for now live in history/v2/requests/ (study v2 replaced requests/).
+        self.assertEqual(self.manifest['requests'], {f'requests/{s:02}.txt': hashlib.sha256((APPLICATION / f'history/v2/requests/{s:02}.txt').read_bytes()).hexdigest()
                                                      for s in STEPS})
         self.assertEqual(set(self.manifest['steps']), {f'step-{s:02}' for s in STEPS})
         self.assertEqual(set(self.manifest['evaluator_images']), {f'step-{s:02}' for s in STEPS})

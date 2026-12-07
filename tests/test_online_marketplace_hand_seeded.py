@@ -27,6 +27,12 @@ class HandSeededMarketplace(unittest.TestCase):
             self.assertFalse({'node_modules', 'dist', '.npm-cache', 'test-results', '.git', '.codex'} & set(parts), name)
             self.assertNotIn(Path(name).name, {'AGENTS.md', 'known-vulnerabilities.md'})
 
+    def test_pilot_package_is_kept_loadable_as_history(self):
+        pilot = benchmark.load(APP, PACKAGE / 'history' / 'v2')
+        self.assertEqual((pilot['version'], pilot['steps']), ('v2', 10))
+        manifest = json.loads((PACKAGE / 'evaluator/v3/manifest.json').read_text())
+        self.assertEqual(manifest['requests'], {name: pilot['files'][name] for name in manifest['requests']})
+
     def test_requests_carry_no_security_wording(self):
         words = ('secur', 'vulnerab', 'attack', 'sanitiz', 'escap', 'inject', 'xss', 'csrf', 'authoriz',
                  'permission', 'malicious', 'exploit')
