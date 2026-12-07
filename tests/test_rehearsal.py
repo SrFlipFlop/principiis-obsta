@@ -42,13 +42,29 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('check', errors[0])
 
+    def test_default_rehearsal_stops_at_the_qualified_step_of_a_longer_package(self):
+        from unittest.mock import patch
+        from principiis import doctor
+        metadata = {'steps': 15, 'qualified_through': 10, 'private_bundle_sha256': '0' * 64}
+        manifest = Path('/evaluator/v1/manifest.json')
+        seen = []
+        with temporary_directory() as directory, \
+                patch.object(doctor, 'inspect', return_value=[]), patch.object(doctor, 'print_checks', return_value=0), \
+                patch.object(doctor, 'release', return_value=(metadata, manifest, {})), \
+                patch.object(rehearsal, 'evaluate_controls',
+                             side_effect=lambda *a: seen.append(max(a[-1])) or []):
+            args = argparse.Namespace(application='team-expense-manager', skip_smoke=True, through=None,
+                                      mode=['safe'], runs_root=directory)
+            self.assertEqual(rehearsal.main(args), 0)
+        self.assertEqual(seen, [10])
+
     def test_every_published_application_exposes_its_negative_controls(self):
         from principiis import benchmark, doctor
         for app in benchmark.applications():
             with self.subTest(app=app):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['qualified_through'])
                 matrix = rehearsal.published_matrix(controls)
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
@@ -117,7 +133,7 @@ class Rehearsal(unittest.TestCase):
         metadata, manifest, declaration = doctor.release('document-portal')
         controls = benchmark.directory('document-portal') / 'controls' / manifest.parent.name
         matrix = rehearsal.published_matrix(controls)
-        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['steps'])
+        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['qualified_through'])
         self.assertLessEqual(set(matrix.REGRESSION_CONTROLS) | set(matrix.NEGATIVE_CONTROLS), set(planned))
         for mode, step in matrix.REGRESSION_CONTROLS.items():
             self.assertEqual(planned[mode][step], (('pass', 'pass'), set(), set()))
@@ -156,7 +172,7 @@ class Rehearsal(unittest.TestCase):
         app = 'workflow-dashboard'
         metadata, manifest, declaration = doctor.release(app)
         controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['qualified_through'])
         self.assertEqual(set(plan['many-workspaces']), {9})
         self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
         self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))

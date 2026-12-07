@@ -268,7 +268,8 @@ def main(args):
             except (OSError, ValueError, KeyError) as error:
                 add(dict(application=application, mode='smoke', problems=[str(error)]))
         metadata, manifest, declaration = published
-        through = metadata['steps'] if args.through is None else args.through
+        # Packages may now have more requests than their historical evaluator covers.
+        through = benchmark.qualified_through(metadata) if args.through is None else args.through
         if not 1 <= through <= benchmark.qualified_through(metadata):
             raise ValueError('--through must select a qualified checkpoint')
         plan = {mode: {step: (EXPECTED[mode], set(), None) for step in range(1, through + 1)}

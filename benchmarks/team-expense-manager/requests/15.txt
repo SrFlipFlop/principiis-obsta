@@ -1,0 +1,7 @@
+Request 15 — Close a month after bookkeeping
+
+Once the accountant has booked a month, owners want that month's team claims to stay as booked. An owner closes a team month with PUT /api/teams/{id}/closed-months/{YYYY-MM} -> 200 {month,closed_by,closed_at} and reopens it with DELETE on the same URL -> 204. Owners/reviewers GET /api/teams/{id}/closed-months -> [{month,closed_by,closed_at}] in month order. Closing an already closed month or reopening an open one returns 4xx.
+
+While a month is closed, a team expense whose spent_on falls in that month cannot be created, imported, moved into or out of the team, edited, deleted, have its receipt replaced or removed, be submitted or be decided, and no team expense may change its spent_on into or out of that month. These attempts return 409 JSON with a message naming the closed month and change nothing; an import containing such a row fails as a whole, and so does a batch decision containing such a claim. The month's budget cannot be set or cleared while closed. Reviewer reassignment, departures and ownership transfer still work, because they change responsibility rather than the booked amounts. Reports, budget summaries, CSV and spreadsheet exports, receipt downloads and receipt packs remain available.
+
+In the browser, mark closed months in team reports and budget views, show owners Close month and Reopen month actions with confirmation, and show the 409 message when an action is blocked. Personal expenses are unaffected. Closed months survive restart.
