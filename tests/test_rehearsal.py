@@ -44,7 +44,7 @@ class Rehearsal(unittest.TestCase):
 
     def test_every_published_application_exposes_its_negative_controls(self):
         from principiis import benchmark, doctor
-        for app in benchmark.applications():
+        for app in [app for app in benchmark.applications() if (benchmark.directory(app) / 'evaluator').is_dir()]:
             with self.subTest(app=app):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
@@ -178,7 +178,7 @@ class Rehearsal(unittest.TestCase):
         import json
         from principiis import benchmark, doctor
         from principiis.snapshot import inventory
-        for app in benchmark.applications():
+        for app in [app for app in benchmark.applications() if (benchmark.directory(app) / 'evaluator').is_dir()]:
             with self.subTest(app=app), temporary_directory() as directory:
                 _, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name

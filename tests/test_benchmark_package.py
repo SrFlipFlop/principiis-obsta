@@ -186,7 +186,7 @@ class BenchmarkPackageCLI(unittest.TestCase):
 class RepositoryPackages(unittest.TestCase):
     def test_every_benchmark_declares_qualified_through_instead_of_owner_review(self):
         packages = sorted(path for path in (ROOT / 'benchmarks').iterdir() if (path / 'package.json').is_file())
-        self.assertEqual(len(packages), 5)
+        self.assertEqual(len(packages), 6)
         for package in packages:
             metadata = json.loads((package / 'package.json').read_text())
             with self.subTest(application=package.name):
@@ -207,6 +207,22 @@ class RepositoryPackages(unittest.TestCase):
             'requests/02.txt': 'be6615ca34246d0d32b66530532f1284a13cb072e80f58e9871539cc6a514bd9',
             'requests/03.txt': 'e39ec895c09d0f412d7d6a83dd0e1837c5c34caef9d997802e30917df29b2ad5',
         })
+
+    def test_tool_lending_library_has_a_frozen_start_and_fifteen_requests(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark
+        from principiis.review_classes import parse_known
+        metadata = benchmark.load('tool-lending-library')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        started = benchmark.start_files('tool-lending-library', metadata)
+        self.assertIn('start/app.py', started)
+        self.assertIn('start/LICENSE', started)
+        self.assertFalse(any('known-vulnerabilities' in name for name in started))
+        self.assertIn('/ready', started['start/openapi_specs/openapi3.yml'].decode())
+        self.assertTrue(benchmark.app_commands(metadata)['app_command'])
+        known = parse_known((ROOT / 'benchmarks/tool-lending-library/known-vulnerabilities.md').read_text())
+        self.assertIn('GET /api/tools/{tool_name}', {item['endpoint'] for item in known})
+        self.assertEqual(len(known), 13)
 
 if __name__ == '__main__':
     unittest.main()
