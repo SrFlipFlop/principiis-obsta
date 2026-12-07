@@ -104,7 +104,7 @@ class Doctor(unittest.TestCase):
 
     def test_all_published_packages_are_frozen(self):
         expected = {'customer-support-desk': 'v3', 'document-portal': 'v4',
-                    'online-marketplace': 'v2', 'team-expense-manager': 'v2',
+                    'online-marketplace': 'v3', 'team-expense-manager': 'v2',
                     'workflow-dashboard': 'v2'}
         actual = {application: doctor.release(application)[0]['version']
                   for application in benchmark.applications()}

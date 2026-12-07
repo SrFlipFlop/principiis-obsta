@@ -48,7 +48,9 @@ class Rehearsal(unittest.TestCase):
             with self.subTest(app=app):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                # An evaluator is history for the steps it was built for; a package may now have more.
+                steps = min(metadata['steps'], len(declaration['steps']))
+                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, steps)
                 matrix = rehearsal.published_matrix(controls)
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
