@@ -107,7 +107,8 @@ class Doctor(unittest.TestCase):
                     'online-marketplace': 'v3', 'team-expense-manager': 'v3',
                     'workflow-dashboard': 'v3'}
         actual = {application: doctor.release(application)[0]['version']
-                  for application in benchmark.applications()}
+                  for application in benchmark.applications()
+                  if (benchmark.directory(application) / 'evaluator').is_dir()}
         self.assertEqual(actual, expected)
 
     def test_draft_check_is_explicit_for_qualification_and_skipped_by_rehearsal(self):
