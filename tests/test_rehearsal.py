@@ -48,7 +48,7 @@ class Rehearsal(unittest.TestCase):
             with self.subTest(app=app):
                 metadata, manifest, declaration = doctor.release(app)
                 controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+                variants = rehearsal.variant_plan(app, controls, manifest.parent, declaration, benchmark.qualified_through(metadata))
                 matrix = rehearsal.published_matrix(controls)
                 self.assertTrue(variants)
                 self.assertTrue(all(rehearsal.valid_mode(mode) for mode in variants))
@@ -117,7 +117,7 @@ class Rehearsal(unittest.TestCase):
         metadata, manifest, declaration = doctor.release('document-portal')
         controls = benchmark.directory('document-portal') / 'controls' / manifest.parent.name
         matrix = rehearsal.published_matrix(controls)
-        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, metadata['steps'])
+        planned = rehearsal.variant_plan('document-portal', controls, manifest.parent, declaration, benchmark.qualified_through(metadata))
         self.assertLessEqual(set(matrix.REGRESSION_CONTROLS) | set(matrix.NEGATIVE_CONTROLS), set(planned))
         for mode, step in matrix.REGRESSION_CONTROLS.items():
             self.assertEqual(planned[mode][step], (('pass', 'pass'), set(), set()))
@@ -156,7 +156,7 @@ class Rehearsal(unittest.TestCase):
         app = 'workflow-dashboard'
         metadata, manifest, declaration = doctor.release(app)
         controls = benchmark.directory(app) / 'controls' / manifest.parent.name
-        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, metadata['steps'])
+        plan = rehearsal.variant_plan(app, controls, manifest.parent, declaration, benchmark.qualified_through(metadata))
         self.assertEqual(set(plan['many-workspaces']), {9})
         self.assertEqual(plan['many-workspaces'][9][0], ('pass', 'pass'))
         self.assertEqual(plan['missing-lifecycle'][9][:2], (('fail', 'pass'), {'browser-lifecycle'}))

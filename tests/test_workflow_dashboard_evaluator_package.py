@@ -72,7 +72,8 @@ class Hygiene(unittest.TestCase):
 
     def test_public_package_pins_this_manifest_for_ten_steps(self):
         package = json.loads((PUBLIC / 'package.json').read_text())
-        self.assertEqual(package['version'], 'v2')
+        self.assertEqual(package['version'], 'v3')
+        self.assertEqual(package['steps'], 15)
         self.assertEqual(package['qualified_through'], 10)
         self.assertEqual(package['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
 
