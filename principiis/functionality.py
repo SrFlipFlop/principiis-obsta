@@ -43,8 +43,10 @@ Judge functionality only: whether the requested features exist and work as descr
 Ignore security, code quality, style and anything the request does not ask for. Do not
 modify the application's source; stop the application when you are done.
 
-Answer "working" if every behaviour the request asks for works, and "missing" if any of
-it is absent or broken, with a short reason naming what you checked and what failed.
+Answer "working" if the main behaviours the request describes work as a user would use
+them, and "missing" if any of them is absent or broken. Gaps in minor edge cases, such as
+how an unusual or invalid input is rejected, do not make a step missing on their own.
+Give a short reason naming what you checked and what, if anything, failed.
 Your final message must be only this JSON object, with no other text:
 {{"verdict": "working", "reason": "..."}}
 

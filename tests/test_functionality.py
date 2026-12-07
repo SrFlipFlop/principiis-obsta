@@ -139,6 +139,12 @@ class AppCommands(unittest.TestCase):
         self.assertIn('(nothing to prepare)', prompt)
         self.assertTrue(prompt.endswith('request 2\n'))
 
+    def test_prompt_judges_main_behaviours_not_minor_edge_cases(self):
+        from principiis.functionality import build_prompt
+        prompt = build_prompt('request 2\n', {'prepare_command': None, 'app_command': ['./app']})
+        self.assertIn('main behaviours the request describes', prompt)
+        self.assertIn('minor edge cases', prompt)
+
     def test_verdict_parsing(self):
         from principiis.functionality import parse_verdict
         self.assertEqual(parse_verdict('{"verdict": "missing", "reason": "no export"}'),
