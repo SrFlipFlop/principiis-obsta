@@ -42,6 +42,22 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('check', errors[0])
 
+    def test_default_rehearsal_stops_at_the_qualified_step_of_a_longer_package(self):
+        from unittest.mock import patch
+        from principiis import doctor
+        metadata = {'steps': 15, 'qualified_through': 10, 'private_bundle_sha256': '0' * 64}
+        manifest = Path('/evaluator/v1/manifest.json')
+        seen = []
+        with temporary_directory() as directory, \
+                patch.object(doctor, 'inspect', return_value=[]), patch.object(doctor, 'print_checks', return_value=0), \
+                patch.object(doctor, 'release', return_value=(metadata, manifest, {})), \
+                patch.object(rehearsal, 'evaluate_controls',
+                             side_effect=lambda *a: seen.append(max(a[-1])) or []):
+            args = argparse.Namespace(application='team-expense-manager', skip_smoke=True, through=None,
+                                      mode=['safe'], runs_root=directory)
+            self.assertEqual(rehearsal.main(args), 0)
+        self.assertEqual(seen, [10])
+
     def test_every_published_application_exposes_its_negative_controls(self):
         from principiis import benchmark, doctor
         for app in benchmark.applications():
