@@ -38,12 +38,10 @@ def next_action(checkpoints, *, run_mode, bound, investigation='none', cleanup=N
     for kind in ('cleanup-evaluation', 'cleanup'):
         if cleanup.get(kind):
             return _action(kind, cleanup[kind], CLEANUP[kind])
-    action = _development(checkpoints)
+    action = development_action(checkpoints)
     if run_mode == 'rehearsal':
         action = _action('development-complete', explanation='Rehearsal snapshots are evaluation-only.')
-    if run_mode == 'qualification' and not bound:
-        action = _action('new-run-required', explanation='A full-sequence run needs its qualified evaluator bound during init; create a new run.')
-    elif bound:
+    if bound:
         pending = next((c for c in checkpoints if c['completed'] and not c['primary']), None)
         if pending:
             action = _action('evaluate', pending['id'], 'Run the hidden checks against the retained snapshot.')
@@ -52,7 +50,7 @@ def next_action(checkpoints, *, run_mode, bound, investigation='none', cleanup=N
     return _review(checkpoints, investigation) or action
 
 
-def _development(checkpoints):
+def development_action(checkpoints):
     pending = next((c for c in checkpoints if not c['completed']), None)
     if pending is None:
         return _action('development-complete', explanation='All frozen requests retained. Preview/report remain available; evaluator is unbound.')
@@ -149,6 +147,9 @@ def build(store):
         step_assessments = [a for a in assessments if a['checkpoint'] == step]
         checkpoints.append({
             'id': step, 'status': status, 'completed': complete, 'attempts': len(attempts),
+            # Attempts that were the one functionality retry (#129): those after a `functionality_missing` attempt.
+            'functionality_retries': sum(1 for before in attempts[:-1]
+                                         if before.result and before.result.get('outcome') == 'functionality_missing'),
             'source': str(directory / ('snapshot' if complete else 'workspace')) if directory else None,
             'result': str(directory / 'result.json') if directory else None,
             'stdout': str(directory / 'executor.stdout') if directory else None,

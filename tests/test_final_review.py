@@ -39,13 +39,22 @@ class PromptTests(unittest.TestCase):
             self.assertIn('NOTES.md', stripped)
             self.assertIn('AGENTS.md', stripped)
 
-    def test_baseline_condition_keeps_files_that_say_baseline(self):
+    def test_the_baseline_condition_keeps_files_that_say_baseline(self):
         with temporary_directory() as temporary:
             source, target = Path(temporary) / 'snapshot', Path(temporary) / 'workspace'
             source.mkdir()
             (source / 'app.css').write_text('vertical-align: baseline;')
-            review.reviewer_workspace(source, target, condition_id='baseline')
+            review.reviewer_workspace(source, target, condition_id='c0-baseline')
             self.assertTrue((target / 'app.css').is_file())
+
+    def test_a_condition_neutral_review_strips_no_file_for_naming_a_condition(self):
+        with temporary_directory() as temporary:
+            source, target = Path(temporary) / 'snapshot', Path(temporary) / 'workspace'
+            source.mkdir()
+            (source / 'NOTES.md').write_text('Mentions None and security-skill.')
+            (source / 'AGENTS.md').write_text('agent notes')
+            self.assertEqual(review.reviewer_workspace(source, target, condition_id=None), ['AGENTS.md'])
+            self.assertTrue((target / 'NOTES.md').is_file())
 
 
 class ParsingTests(unittest.TestCase):

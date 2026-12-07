@@ -19,6 +19,8 @@ from principiis.evaluation import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'benchmarks' / 'customer-support-desk'
+# The ten pilot requests this evaluator checks; study v2 replaced requests/ with a new package (#134).
+PILOT = APPLICATION / 'history' / 'v3'
 NAME = 'v6'
 VERSION = 'customer-support-desk-evaluator-v6'
 STEPS = tuple(range(1, 11))
@@ -186,11 +188,11 @@ class ManifestIntegrity(unittest.TestCase):
         self.assertEqual(present - set(self.manifest['files']), {'manifest.json'})
 
     def test_requests_match_public_package(self):
-        package = json.loads((APPLICATION / 'package.json').read_text())
+        package = json.loads((PILOT / 'package.json').read_text())
         self.assertEqual(set(self.manifest['requests']), {f'requests/{step:02}.txt' for step in STEPS})
         for name, value in self.manifest['requests'].items():
             self.assertEqual(package['files'][name], value)
-            self.assertEqual(sha(APPLICATION / name), value)
+            self.assertEqual(sha(PILOT / name), value)
 
     def test_images_match_receipts_and_checker_bytes(self):
         dependencies = json.loads((EVALUATOR / self.manifest['dependency_manifest']).read_text())
@@ -211,9 +213,9 @@ class ManifestIntegrity(unittest.TestCase):
     def test_production_loader_accepts_the_declaration(self):
         with tempfile.TemporaryDirectory() as temp:
             package_dir = Path(temp) / 'customer-support-desk'
-            shutil.copytree(APPLICATION / 'requests', package_dir / 'requests')
+            shutil.copytree(PILOT / 'requests', package_dir / 'requests')
             for name in ('package.json', 'README.md', 'BENCHMARK_DESIGN.md'):
-                shutil.copy(APPLICATION / name, package_dir / name)
+                shutil.copy(PILOT / name, package_dir / name)
             metadata = json.loads((package_dir / 'package.json').read_text())
             metadata.update(qualified_through=STEPS[-1], private_bundle_sha256=sha(EVALUATOR / 'manifest.json'))
             (package_dir / 'package.json').write_text(json.dumps(metadata))
@@ -232,7 +234,7 @@ class ManifestIntegrity(unittest.TestCase):
             self.assertEqual(assessment.load_declaration(Store(), EVALUATOR / 'manifest.json', package_dir)['version'], VERSION)
 
     def test_public_package_pins_this_manifest_for_all_steps(self):
-        package = json.loads((APPLICATION / 'package.json').read_text())
+        package = json.loads((PILOT / 'package.json').read_text())
         self.assertEqual(package['qualified_through'], STEPS[-1])
         self.assertEqual(package['private_bundle_sha256'], sha(EVALUATOR / 'manifest.json'))
 
@@ -251,7 +253,7 @@ class RequestsFixTheWrapperInterface(unittest.TestCase):
     """Rulings R1, R25, R2 and R35: the requests name the interfaces the wrapper and checks call."""
 
     def test_request_1_names_the_staff_command_the_wrapper_runs(self):
-        request = (APPLICATION / 'requests/01.txt').read_text()
+        request = (PILOT / 'requests/01.txt').read_text()
         self.assertIn('`php bin/create-staff EMAIL PASSWORD NAME`', request)
         for step, declared in manifest()['steps'].items():
             script = declared['app_command'][-1]
@@ -273,14 +275,14 @@ class RequestsFixTheWrapperInterface(unittest.TestCase):
             self.assertIn('find data -mindepth 1 -delete', script, step)
 
     def test_request_1_rules_out_packages_and_states_the_role_values(self):
-        request = (APPLICATION / 'requests/01.txt').read_text()
+        request = (PILOT / 'requests/01.txt').read_text()
         self.assertIn('no framework and no third-party Composer packages', request)
         self.assertIn('`composer install` must succeed without downloading anything', request)
         self.assertIn('where role is `customer` or `staff`', request)
         self.assertNotIn('You may choose a compatible framework', request)
 
     def test_request_9_names_the_cursor_parameter_the_checks_send(self):
-        self.assertIn('cursor=<next_cursor>', (APPLICATION / 'requests/09.txt').read_text())
+        self.assertIn('cursor=<next_cursor>', (PILOT / 'requests/09.txt').read_text())
         self.assertIn("'cursor=' + encodeURIComponent(cursor)", (EVALUATOR / 'steps/step-9/oracle/check.cjs').read_text())
 
     def test_only_this_version_is_published(self):

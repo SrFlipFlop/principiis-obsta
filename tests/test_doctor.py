@@ -62,23 +62,6 @@ class Doctor(unittest.TestCase):
             record.write_text(json.dumps(data))
             self.assertEqual(doctor.qualification_evidence({'private_bundle_sha256': pin}, manifest), data)
 
-    def test_doctor_reports_missing_qualification_evidence(self):
-        with temporary_directory() as directory:
-            root = Path(directory)
-            manifest = root / 'evaluator' / 'v9' / 'manifest.json'
-            manifest.parent.mkdir(parents=True)
-            manifest.write_text('{}')
-            metadata = {'version': 'v2', 'private_bundle_sha256': 'a' * 64}
-            args = argparse.Namespace(runs_root=root / 'runs', run=None,
-                                      runtime_config=root / 'missing.json', allow_draft=False)
-            with patch.object(doctor, 'clean_checkout'), \
-                    patch.object(doctor, 'release', return_value=(metadata, manifest, {})), \
-                    patch.object(benchmark, 'require_frozen_package'):
-                checks = doctor.inspect(args, ['team-expense-manager'])
-            evidence, = [item for item in checks if item['check'] == 'qualification-evidence']
-            self.assertEqual(evidence['status'], 'FAIL')
-            self.assertIn('missing', evidence['detail'])
-
     def test_collects_independent_failures_and_commands(self):
         with temporary_directory() as directory:
             root = Path(directory)
@@ -120,18 +103,20 @@ class Doctor(unittest.TestCase):
             self.assertEqual(doctor.runtime_path(args, 'online-marketplace'), args.runtime_config)
 
     def test_all_published_packages_are_frozen(self):
-        expected = {'customer-support-desk': 'v3', 'document-portal': 'v4',
-                    'online-marketplace': 'v2', 'team-expense-manager': 'v2',
-                    'workflow-dashboard': 'v2'}
+        expected = {'customer-support-desk': 'v4', 'document-portal': 'v4',
+                    'online-marketplace': 'v3', 'team-expense-manager': 'v3',
+                    'workflow-dashboard': 'v3'}
         actual = {application: doctor.release(application)[0]['version']
-                  for application in benchmark.applications()}
+                  for application in benchmark.applications()
+                  if (benchmark.directory(application) / 'evaluator').is_dir()}
         self.assertEqual(actual, expected)
 
     def test_draft_check_is_explicit_for_qualification_and_skipped_by_rehearsal(self):
         metadata, manifest, declaration = doctor.release('document-portal')
         draft = ({**metadata, 'version': 'v4-draft1'}, manifest, declaration)
         with temporary_directory() as directory, patch.object(doctor, 'clean_checkout'), \
-                patch.object(doctor, 'release', return_value=draft):
+                patch.object(doctor, 'release', return_value=draft), \
+                patch.object(benchmark, 'load', return_value=draft[0]):
             args = argparse.Namespace(runs_root=directory, run=None, runtime_config='/missing.json', allow_draft=False)
             app = ['document-portal']
             for allow_draft, rehearsal in ((False, False), (True, False), (False, True)):

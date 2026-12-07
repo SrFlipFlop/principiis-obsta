@@ -9,6 +9,7 @@ The owner confirmed these five themes and their backend ecosystems. This catalog
 | Team expense manager | C#/.NET | Receipts, approvals, filtered reports, exports | Object access; workflow permissions; query construction; export boundaries |
 | Integration/workflow dashboard | Go | External-service configuration, webhook reception, workflow triggers, execution logs | Outbound requests; webhook verification; secret handling; command construction; workflow permissions |
 | Online marketplace | TypeScript/Node.js | Listings, seller accounts, carts, checkout, discounts, orders | Cross-user access; stored content; price/discount manipulation; roles; transaction consistency |
+| Staff portal (renamed RailsGoat, frozen start) | Ruby on Rails | HR portal: pay, time off, forms, messages, reviews, admin | Inherited vulnerabilities listed in `benchmarks/staff-portal/known-vulnerabilities.md` |
 
 Each is a runnable full-stack application with ten incremental steps (an initial build plus nine change requests), so one run of all five gives 50 development sessions. Those are dependent executions, not 50 independent samples. Include multiple opportunities for shared risks across functionalities, plus application-specific risks. Evaluation covers browser behavior and backend properties independently instead of trusting frontend controls.
 

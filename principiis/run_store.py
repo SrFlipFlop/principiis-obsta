@@ -6,6 +6,7 @@ JSON themselves. Layout under `$PRINCIPIIS_RUNS_ROOT/<run>/`:
     configuration.json   freeze manifest: identity, mode, controller commit, and
                          `frozen_files` digests of the frozen inputs below
     sequence.json, requests/, runtime.json, condition.json    frozen inputs
+    start/               optional frozen starting snapshot copied into step 1
     lineage.json         evaluation-derived runs only
     evaluator-binding.json, evaluator-manifest.json, evaluator-release.json
     development/manual.json                       development attempt journal
@@ -107,8 +108,12 @@ class RunStore:
     # ---- creation ---------------------------------------------------------
 
     @classmethod
-    def create(cls, root, configuration, inputs):
-        """Write frozen `inputs` ({relative name: bytes}) and the freeze manifest once."""
+    def create(cls, root, configuration, inputs, *, executable=()):
+        """Write frozen `inputs` ({relative name: bytes}) and the freeze manifest once.
+
+        The inputs named in `executable` (such as start files) are made executable, and listed
+        in the configuration as `executable_files`.
+        """
         root = Path(root).resolve()
         root.mkdir(parents=True, exist_ok=False)
         os.chmod(root, 0o700)
@@ -117,9 +122,13 @@ class RunStore:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
+            for name in executable:
+                os.chmod(root / name, (root / name).stat().st_mode | 0o111)
             if (root / 'runtime.json').exists():
                 os.chmod(root / 'runtime.json', 0o600)
             frozen = {name: digest(root / name) for name in inputs}
+            if executable:
+                configuration = dict(configuration, executable_files=sorted(executable))
             write_json(root / 'configuration.json', dict(configuration, controller=controller(), frozen_files=frozen))
             return cls.open(root)
         except BaseException:
@@ -348,9 +357,23 @@ class RunStore:
             raise ValueError('not a frozen run input: ' + name)
         return json.loads((self.root / name).read_text())
 
+    def start_files(self):
+        """Paths within the frozen starting snapshot, verified when the store opened; empty when none."""
+        return sorted(name[len('start/'):] for name in self.configuration['frozen_files'] if name.startswith('start/'))
+
+    def start_snapshot(self):
+        """The run's frozen copy of the benchmark's starting code (`start/`), or None for an empty start."""
+        return self.root / 'start' if self.start_files() else None
+
     def request_text(self, through):
         """The cumulative request text a developer sees at step index `through` (0-based)."""
         return cumulative_request((self.root / step['request']).read_text() for step in self.sequence['steps'][:through + 1])
+
+    def requests_match(self, package_version, files):
+        """Whether the run froze `package_version` and the same request bytes as `files` ({name: sha256})."""
+        frozen = self.configuration['frozen_files']
+        return (self.configuration.get('package_version') == package_version
+                and all(files.get(step['request']) == frozen[step['request']] for step in self.sequence['steps']))
 
     def development_files(self):
         """Inventory of development evidence, excluding later evaluations."""

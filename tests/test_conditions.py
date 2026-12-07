@@ -1,6 +1,7 @@
 """Experiment conditions are data: an optional instruction and optional staged skills (#70)."""
 import io
 import json
+import re
 from pathlib import Path
 import unittest
 
@@ -15,11 +16,31 @@ class RecordingRuntime:
         self.calls = []
 
     def execute(self, workspace, request, stdout, stderr, **options):
-        skills = options.get('skills')
-        staged = ({str(p.relative_to(skills)): p.read_text() for p in sorted(Path(skills).rglob('*')) if p.is_file()}
-                  if skills else None)
-        self.calls.append({'request': request, 'options': sorted(options), 'skills': staged})
+        def staged(directory):
+            return ({str(p.relative_to(directory)): p.read_text() for p in sorted(Path(directory).rglob('*'))
+                     if p.is_file()} if directory else None)
+        call = {'request': request, 'options': sorted(options), 'skills': staged(options.get('skills'))}
+        if 'reference' in options:
+            call['reference'] = staged(options['reference'])
+        self.calls.append(call)
         (Path(workspace) / 'notes').write_text('done')
+        return {'exit_status': 0}
+
+
+class ThreatModelRuntime:
+    """Plays the before-step agent (a final message), then the developer, recording both sessions."""
+    def __init__(self, message='Assets: notes. Threats: XSS. Controls: escape output.'):
+        self.message, self.calls = message, []
+
+    def execute(self, workspace, request, stdout, stderr, **options):
+        workspace = Path(workspace)
+        self.calls.append({'request': request, 'options': sorted(options), 'parent': workspace.parent,
+                           'files': sorted(p.name for p in workspace.iterdir())})
+        if len(self.calls) % 2:
+            stdout.write(json.dumps({'type': 'item.completed',
+                                     'item': {'type': 'agent_message', 'text': self.message}}) + '\n')
+        else:
+            (workspace / 'notes').write_text('done')
         return {'exit_status': 0}
 
 
@@ -30,12 +51,15 @@ def write_condition(root, name, files):
         path.write_text(text)
 
 
-def make_run(root, inputs, condition):
+def make_run(root, inputs, condition, steps=1, **options):
     sequence = {'id': 'fixture-app', 'version': '1', 'condition': condition,
-                'steps': [{'id': 'step-01', 'version': '1', 'sequence_version': '1', 'request': 'requests/01.txt'}]}
+                'steps': [{'id': f'step-{n:02}', 'version': '1', 'sequence_version': '1',
+                           'request': f'requests/{n:02}.txt'} for n in range(1, steps + 1)]}
+    requests = {f'requests/{n:02}.txt': b'Build the app.' if n == 1 else f'Change {n}.'.encode()
+                for n in range(1, steps + 1)}
     return RunStore.create(root, {'run_name': root.name, 'run_mode': 'development-rehearsal', 'condition': condition},
                            {'sequence.json': json.dumps(sequence).encode(), 'runtime.json': b'{}',
-                            'requests/01.txt': b'Build the app.', **inputs})
+                            **requests, **inputs}, **options)
 
 
 class Conditions(unittest.TestCase):
@@ -45,9 +69,9 @@ class Conditions(unittest.TestCase):
         self.base = Path(directory.name)
 
     def test_baseline_is_the_empty_condition(self):
-        inputs, record = conditions.freeze('baseline')
+        inputs, record = conditions.freeze('c0-baseline')
         self.assertEqual(list(inputs), ['condition.json'])
-        self.assertEqual((record['id'], record['version']), ('baseline', '1'))
+        self.assertEqual((record['id'], record['version']), ('c0-baseline', '1'))
         self.assertRegex(record['sha256'], r'^[0-9a-f]{64}$')
 
     def test_a_test_condition_delivers_its_instruction_and_staged_skill_to_the_runtime(self):
@@ -66,8 +90,37 @@ class Conditions(unittest.TestCase):
         attempt = RunStore.open(store.root).attempts_for('step-01')[-1].directory
         self.assertEqual((attempt / 'request.txt').read_text(), 'Build the app.')
 
+    def test_a_condition_reference_directory_is_staged_and_hashed(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1"}\n',
+            'instruction.md': 'Read /home/developer/reference/GUIDE.md first.\n',
+            'reference/GUIDE.md': 'one\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        self.assertIn('condition/reference/GUIDE.md', inputs)
+        store = make_run(self.base / 'run', inputs, record)
+        runtime = RecordingRuntime()
+        pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
+        self.assertEqual(runtime.calls, [{'request': 'Build the app.\n\nRead /home/developer/reference/GUIDE.md first.\n',
+                                          'options': ['reference'], 'skills': None,
+                                          'reference': {'GUIDE.md': 'one\n'}}])
+        (definitions / 'demo/reference/GUIDE.md').write_text('two\n')
+        self.assertNotEqual(conditions.freeze('demo', definitions)[1]['sha256'], record['sha256'])
+
+    def test_security_guidance_stages_sec_context_breadth_read_only_outside_the_workspace(self):
+        inputs, record = conditions.freeze('c2-security-guidance')
+        self.assertEqual(sorted(inputs), ['condition.json', 'condition/instruction.md',
+                                          'condition/reference/ANTI_PATTERNS_BREADTH.md',
+                                          'condition/reference/ATTRIBUTION.md'])
+        instruction = inputs['condition/instruction.md'].decode()
+        self.assertIn('/home/developer/reference/ANTI_PATTERNS_BREADTH.md', instruction)
+        attribution = inputs['condition/reference/ATTRIBUTION.md'].decode()
+        self.assertIn('CC BY 4.0', attribution)
+        self.assertIn('Arcanum-Sec/sec-context', attribution)
+        self.assertTrue((conditions.DEFINITIONS / 'c2-security-guidance/README.md').is_file())
+
     def test_baseline_session_gets_the_request_alone_and_no_staged_files(self):
-        inputs, record = conditions.freeze('baseline')
+        inputs, record = conditions.freeze('c0-baseline')
         store = make_run(self.base / 'run', inputs, record)
         runtime = RecordingRuntime()
         result = pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
@@ -90,15 +143,14 @@ class Conditions(unittest.TestCase):
         (definitions / 'demo/README.md').write_text('# Demo\nHypothesis and status.\n')
         self.assertEqual(conditions.freeze('demo', definitions), before)
 
-    def test_experiments_live_in_the_top_level_folder_with_their_recorded_hashes(self):
+    def test_experiments_live_in_the_top_level_folder_under_their_study_ids(self):
         self.assertEqual(conditions.DEFINITIONS, Path(__file__).resolve().parents[1] / 'experiments')
-        for name in ('baseline', 'plan-implement-verify'):
+        for name in ('c0-baseline', 'c1-plan-implement-verify'):
             self.assertTrue((conditions.DEFINITIONS / name / 'README.md').is_file())
-        # Hashes recorded by the 2026-12 runs; condition bytes must not change.
-        self.assertEqual(conditions.freeze('plan-implement-verify')[1]['sha256'],
-                         '14131909c5a576c05e6f1fb36514df7e341b67c9d24901bc57d97da973c99ec8')
-        self.assertEqual(conditions.freeze('baseline')[1]['sha256'],
-                         '809af31d45966b2cf4221c07ebbc8c668c1872914ab646dbc787de1f81aece93')
+            self.assertEqual(conditions.freeze(name)[1]['id'], name)
+        # The pilot runs keep their old names; the old folders are gone.
+        for name in ('baseline', 'plan-implement-verify'):
+            self.assertFalse((conditions.DEFINITIONS / name).exists())
 
     def test_unexpected_files_and_mismatched_ids_are_refused(self):
         definitions = self.base / 'definitions'
@@ -112,8 +164,37 @@ class Conditions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'not implemented'):
             conditions.freeze('missing', definitions)
 
+    def test_security_skill_stages_sec_context_references_verbatim_with_no_instruction(self):
+        inputs, record = conditions.freeze('c3-security-skill')
+        self.assertEqual(record['id'], 'c3-security-skill')
+        self.assertNotIn('condition/instruction.md', inputs)  # the agent decides when to use the skill
+        prefix = 'condition/skills/sec-context/'
+        self.assertEqual(sorted(path for path in inputs if path != 'condition.json'),
+                         sorted(prefix + name for name in ['SKILL.md'] + [
+                             f'references/{surface}-breadth.md' for surface in (
+                                 'api-security', 'authentication', 'config-deployment', 'cryptography',
+                                 'dependencies', 'file-handling', 'injection', 'input-validation',
+                                 'secrets', 'xss')] + [
+                             f'references/{surface}-depth.md' for surface in (
+                                 'authentication', 'cryptography', 'injection', 'input-validation',
+                                 'secrets', 'xss')]))
+        # Reference files are byte-identical to sec-context PR #7 head 836be33 (digest computed from
+        # the upstream tarball with conditions.content_sha256's listing format).
+        references = {path[len(prefix):]: content for path, content in inputs.items()
+                      if path.startswith(prefix + 'references/')}
+        self.assertEqual(conditions.content_sha256(references),
+                         '5f0d93c90004bb76c600c951327fefdbc2015992cdd9ddb2ed6475919665b035')
+        skill = inputs[prefix + 'SKILL.md'].decode()
+        self.assertTrue(skill.startswith('---\nname: sec-context\ndescription: '))
+        self.assertIn('CC BY 4.0', skill)
+        for target in re.findall(r'\]\(\./(references/[^)]+)\)', skill):
+            self.assertIn(prefix + target, inputs)
+        # The workflow is reworded from producing a review to checking touched surfaces while writing code.
+        self.assertIn('while writing code', skill.lower())
+        self.assertNotIn('Output findings', skill)
+
     def test_plan_implement_verify_stages_one_skill_and_its_invocation(self):
-        inputs, record = conditions.freeze('plan-implement-verify')
+        inputs, record = conditions.freeze('c1-plan-implement-verify')
         self.assertEqual(sorted(inputs), ['condition.json', 'condition/instruction.md',
                                           'condition/skills/plan-implement-verify/SKILL.md'])
         skill = inputs['condition/skills/plan-implement-verify/SKILL.md'].decode()
@@ -123,6 +204,74 @@ class Conditions(unittest.TestCase):
         for text in (skill.lower(), inputs['condition/instruction.md'].decode().lower()):
             for word in ('security', 'secure', 'vulnerab', 'evaluator', 'hidden', 'benchmark'):
                 self.assertNotIn(word, text)
+
+    def test_before_step_agent_sees_only_the_current_request_and_its_message_is_appended_and_saved(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
+            'before-step.md': 'Write a threat model for this request.\n',
+            'instruction.md': 'A threat model follows.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        self.assertIn('condition/before-step.md', inputs)
+        store = make_run(self.base / 'run', inputs, record, steps=2)
+        pipeline.develop(store, 'step-01', retry=False, runtime=ThreatModelRuntime('first model'))
+        runtime = ThreatModelRuntime()
+        result = pipeline.develop(store, 'step-02', retry=False, runtime=runtime)
+        model = 'Assets: notes. Threats: XSS. Controls: escape output.'
+        before, developer = runtime.calls
+        # A fresh empty workspace in its own directory; the template and the current request alone.
+        self.assertEqual(before['request'], 'Write a threat model for this request.\n\nChange 2.')
+        self.assertEqual((before['files'], before['options']), ([], []))
+        attempt = store.attempts_for('step-02')[-1].directory
+        self.assertEqual(before['parent'], attempt / 'before-step')
+        self.assertEqual(developer['request'], 'Build the app.\n\nChange 2.\n\nA threat model follows.\n\n' + model)
+        self.assertEqual(developer['parent'], attempt)
+        self.assertEqual((attempt / 'before-step/final.txt').read_text(), model)
+        self.assertEqual((attempt / 'before-step/prompt.txt').read_text(), before['request'])
+        self.assertIn('item.completed', (attempt / 'before-step/codex.stdout').read_text())
+        self.assertEqual(result['before_step']['execution'], {'exit_status': 0})
+        self.assertTrue(result['completed'])
+
+    def test_the_functionality_retry_reuses_the_first_attempts_threat_model(self):
+        from test_functionality import FakeFunctionality
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
+            'before-step.md': 'Write a threat model.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        store = make_run(self.base / 'run', inputs, record)
+        functionality = FakeFunctionality('missing', 'working')
+        first = ThreatModelRuntime('the first model')
+        pipeline.develop(store, 'step-01', retry=False, runtime=first, functionality=functionality)
+        retry = RecordingRuntime()
+        result = pipeline.develop(store, 'step-01', retry=True, runtime=retry, functionality=functionality)
+        # No new before-step session: the developer gets byte-identical prompt bytes.
+        self.assertEqual([call['request'] for call in retry.calls], [first.calls[1]['request']])
+        self.assertTrue(first.calls[1]['request'].endswith('the first model'))
+        first_attempt = store.attempts_for('step-01')[0].directory.relative_to(store.root)
+        self.assertEqual(result['before_step'], {'reused': str(first_attempt / 'before-step/final.txt')})
+        self.assertTrue(result['completed'])
+
+    def test_a_failed_before_step_agent_leaves_the_attempt_incomplete_without_developing(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md"}\n',
+            'before-step.md': 'Write a threat model.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        store = make_run(self.base / 'run', inputs, record)
+        runtime = ThreatModelRuntime(message='')
+        result = pipeline.develop(store, 'step-01', retry=False, runtime=runtime)
+        self.assertEqual(len(runtime.calls), 1)
+        self.assertFalse(result['completed'])
+        self.assertIsNone(result['execution']['exit_status'])
+
+    def test_threat_model_condition_declares_its_before_step_prompt(self):
+        inputs, record = conditions.freeze('c4-threat-model')
+        self.assertEqual(json.loads(inputs['condition.json'])['before_step'], 'before-step.md')
+        self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md', 'condition/instruction.md'])
+        template = inputs['condition/before-step.md'].decode().lower()
+        for word in ('assets', 'threats', 'controls'):
+            self.assertIn(word, template)
 
 
 if __name__ == '__main__':

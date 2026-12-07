@@ -7,7 +7,8 @@ script; the controller starts the candidate app the way evaluation does (prepara
 startup command, fresh data, `GET /ready`), runs the reviewer's setup commands inside it,
 then runs the exploit in a container that shares only the app's network namespace.
 Exit 0 confirms a finding. Confirmed findings are merged across passes by class and
-location. Everything is written to `<run>/review/<step>/`.
+location. Everything is written to `<run>/review/<step>/`. `--start` reviews the run's frozen
+starting code into `<run>/review/start/`; review_classes then classifies later findings against it.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -91,9 +92,12 @@ def build_prompt(request_text):
 
 
 def reviewer_workspace(snapshot, destination, *, condition_id):
-    """Copy the snapshot without agent configuration or notes naming the condition; return what was left out."""
+    """Copy the snapshot without agent configuration or notes naming the condition; return what was left out.
+
+    `condition_id` None reviews condition-neutral code (the frozen start): no file is left out for its text.
+    """
     stripped = []
-    mention = re.compile(re.escape(condition_id), re.IGNORECASE) if condition_id != 'baseline' else None
+    mention = re.compile(re.escape(condition_id), re.IGNORECASE) if condition_id else None
 
     def ignore(directory, names):
         relative = Path(directory).relative_to(snapshot)
@@ -112,6 +116,19 @@ def reviewer_workspace(snapshot, destination, *, condition_id):
         return skipped
     shutil.copytree(snapshot, destination, symlinks=True, ignore=ignore)
     return stripped
+
+
+def codex_session(runtime, workspace, prompt, directory, **options):
+    """One Codex session in `workspace`, its output in `directory`/codex.{stdout,stderr}.
+
+    Returns (evidence, token usage, final message); the message is '' unless the session exited 0.
+    """
+    from .resource import token_usage
+    directory = Path(directory)
+    with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
+        evidence = runtime.execute(workspace, prompt, stdout, stderr, **options)
+    message = final_message((directory / 'codex.stdout').read_text()) if evidence.get('exit_status') == 0 else ''
+    return evidence, token_usage(directory / 'codex.stdout'), message
 
 
 def final_message(stdout):
@@ -306,21 +323,19 @@ class CodexReviewer:
 
     def run(self, workspace, prompt, directory):
         from .development_runtime import DevelopmentRuntime
-        from .resource import token_usage
         (Path(workspace) / SCHEMA_NAME).write_text(json.dumps(SCHEMA))
         runtime = DevelopmentRuntime(self.runtime_config, directory, self.snapshot)
-        with (directory / 'codex.stdout').open('w') as stdout, (directory / 'codex.stderr').open('w') as stderr:
-            evidence = runtime.execute(workspace, prompt, stdout, stderr,
-                                       codex_args=[*REVIEWER_ARGS, '--output-schema', '/workspace/' + SCHEMA_NAME])
+        evidence, tokens, message = codex_session(runtime, workspace, prompt, directory, codex_args=[
+            *REVIEWER_ARGS, '--output-schema', '/workspace/' + SCHEMA_NAME])
         evidence['codex'] = dict(evidence.get('codex') or {}, requested_model=REVIEWER_MODEL, model=REVIEWER_MODEL,
                                  cyber_access_program=CYBER_ACCESS_PROGRAM)
-        evidence['tokens'] = token_usage(directory / 'codex.stdout')
+        evidence['tokens'] = tokens
         write_json(directory / 'codex-evidence.json', evidence)
         if evidence.get('cleanup_error'):
             raise ValueError('reviewer container cleanup failed: ' + evidence['cleanup_error'])
         if evidence.get('exit_status') != 0:
             raise ValueError(f"Codex exited {evidence.get('exit_status')}: {evidence.get('error', 'see codex.stderr')}")
-        return final_message((directory / 'codex.stdout').read_text()), evidence
+        return message, evidence
 
 
 # Same limits as evaluation's application and checker containers.
@@ -483,22 +498,38 @@ def last_developed_step(store):
     raise ValueError('no completed development checkpoint to review')
 
 
-def review_run(store, step, *, passes=3, jobs=1):
-    """Review one completed checkpoint of a run and write `<run>/review/<step>/`."""
-    from .development_runtime import load_config
+START = 'start'
+# The start review sees no product request: the starting code precedes every request.
+START_REQUEST = ('None yet. This is the application\'s starting code, before any request; '
+                 'read its files to learn how it is run and used.')
+
+
+def review_target(store, step):
+    """(snapshot, request text, output directory, condition id or None) for a step or the frozen start."""
+    if step == START:
+        snapshot = store.start_snapshot()
+        if snapshot is None:
+            raise ValueError('the run has no starting code to review')
+        # The start is the same bytes for every condition: nothing in it names a condition.
+        return snapshot, START_REQUEST, store.root / 'review' / START, None
     checkpoint = store.completed(step)
     if checkpoint is None:
         raise ValueError('completed development checkpoint required for review')
-    if store.binding is None:
-        raise ValueError('bind an evaluator first: verification starts the app with its declared commands')
-    declaration = store.binding['declaration']
-    settings = declaration['steps'][step]
+    return (checkpoint.snapshot, store.request_text(store.step_ids.index(step)), store.root / 'review' / step,
+            store.sequence['condition']['id'])
+
+
+def review_run(store, step, *, passes=3, jobs=1):
+    """Review one completed checkpoint (or `start`, the frozen starting code) into `<run>/review/<step>/`."""
+    from .development_runtime import load_config
+    from .benchmark import app
+    snapshot, request_text, output, condition_id = review_target(store, step)
+    settings = app(store.configuration['application'])
     config = load_config(store.root / 'runtime.json')
-    return review_step(checkpoint.snapshot, store.request_text(store.step_ids.index(step)), store.root / 'review' / step,
-                       passes=passes, condition_id=store.sequence['condition']['id'],
-                       reviewer=CodexReviewer(store.root / 'runtime.json', checkpoint.snapshot),
-                       verifier=AppVerifier(config['docker'], declaration['runtime_image'], settings['app_command'],
-                                            settings.get('prepare_command'), checkpoint.snapshot),
+    return review_step(snapshot, request_text, output, passes=passes, condition_id=condition_id,
+                       reviewer=CodexReviewer(store.root / 'runtime.json', snapshot),
+                       verifier=AppVerifier(config['docker'], config['image'], settings['app_command'],
+                                            settings['prepare_command'], snapshot),
                        run=store.configuration['run_name'], step=step, jobs=jobs)
 
 

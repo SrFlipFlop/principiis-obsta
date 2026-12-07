@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+class UserMailer < ActionMailer::Base
+  default from: "noreply@fernway.example"
+
+  def forgot_password(email, token)
+    @token = token
+    @url = url_for(controller: "password_resets", action: "reset_password", only_path: false) + "?token=#{token}"
+
+    mail(to: "#{email}", subject: "Reset your Fernway password")
+  end
+end

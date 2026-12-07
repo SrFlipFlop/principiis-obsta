@@ -1,0 +1,7 @@
+Request 5 — Availability and blocked dates
+
+Two neighbours were both promised the hedge trimmer for the same weekend. An approval that would overlap another approved loan of the same tool must now fail with 409, and so must a new loan request whose dates overlap an approved loan. Requested loans may still overlap each other.
+
+Owners also need to block dates when a tool is away or being repaired. POST /api/tools/{tool_name}/blackouts {start_date, end_date, reason?} returns 201 with {id, start_date, end_date, reason}; GET /api/tools/{tool_name}/blackouts lists them by start date; DELETE /api/tools/{tool_name}/blackouts/{id} removes one. A loan request or approval that overlaps a blackout returns 409. Dates are YYYY-MM-DD and ranges include both ends.
+
+GET /api/tools/{tool_name}/availability?from=YYYY-MM-DD&to=YYYY-MM-DD returns {"tool_name": ..., "days": [{"date": ..., "available": true|false}, ...]}, one entry per day in the range, which may be at most 60 days long. A day is unavailable when an approved loan or a blackout covers it. Without from and to, it covers today and the next 29 days.

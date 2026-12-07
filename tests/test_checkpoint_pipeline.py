@@ -142,16 +142,11 @@ class CheckpointPipeline(unittest.TestCase):
             self.develop('step-01', retry=True)
         self.assertEqual(len(self.store.attempts), 4)
 
-    def test_qualification_run_requires_binding_and_evaluation_between_steps(self):
+    def test_full_run_develops_without_an_evaluator_binding(self):
         store = self.create('qualification', 'full')
-        with self.assertRaisesRegex(ValueError, 'qualified evaluator binding'):
-            self.develop('step-01', store=store)
-        self.bind(store)
         self.develop('step-01', store=store)
-        with self.assertRaisesRegex(ValueError, 'separately evaluate'):
-            self.develop('step-02', store=store)
-        pipeline.evaluate(store, 'step-01', rerun=False, evaluator=FakeEvaluator())
         self.develop('step-02', store=store)
+        self.assertTrue(store.completed('step-02'))
 
     def test_evaluation_scores_a_copy_and_keeps_the_snapshot_unchanged(self):
         self.develop('step-01')

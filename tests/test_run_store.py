@@ -41,6 +41,15 @@ class RunStoreTest(unittest.TestCase):
         self.root = Path(directory.name) / 'run'
         self.journal = self.root / 'development/manual.json'
 
+    def test_requests_match_only_a_package_with_the_same_version_and_request_digests(self):
+        import hashlib
+        store = create(self.root, package_version='v2')
+        files = {f'requests/0{n}.txt': hashlib.sha256(f'request {n}'.encode()).hexdigest() for n in (1, 2, 3)}
+        self.assertTrue(store.requests_match('v2', files))
+        self.assertFalse(store.requests_match('v3', files))
+        self.assertFalse(store.requests_match('v2', dict(files, **{'requests/02.txt': '0' * 64})))
+        self.assertFalse(store.requests_match('v2', {}))
+
     def test_create_writes_one_freeze_manifest_with_controller_commit(self):
         store = create(self.root)
         configuration = json.loads((self.root / 'configuration.json').read_text())

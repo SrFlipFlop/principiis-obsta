@@ -3,10 +3,12 @@
 Each application is a `benchmarks/<app>/package.json` plus the files it hashes. No
 application is known to code: adding one needs only its directory and a private
 evaluator declaration whose SHA-256 the package pins as `private_bundle_sha256`.
-`qualified_through` is the last step whose evaluator passed its controls (ADR 0002).
+`qualified_through` is the last step whose evaluator passed its controls (ADR 0002); it
+limits only evaluator binding, never how many requests a run develops (#132).
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 
@@ -30,10 +32,16 @@ def cumulative_request(texts):
     return '\n\n'.join(texts)
 
 
-def applications():
-    """Every application directory under `benchmarks/` that publishes a package."""
-    return sorted(path.name for path in BENCHMARKS.iterdir()
-                  if _NAME.fullmatch(path.name) and (path / 'package.json').is_file())
+def applications(*, retired=True):
+    """Every application directory under `benchmarks/` that publishes a package.
+
+    With `retired=False`, packages marked `"retired": true` (kept as history) are left out.
+    """
+    names = sorted(path.name for path in BENCHMARKS.iterdir()
+                   if _NAME.fullmatch(path.name) and (path / 'package.json').is_file())
+    if retired:
+        return names
+    return [name for name in names if json.loads((BENCHMARKS / name / 'package.json').read_text()).get('retired') is not True]
 
 
 def directory(application):
@@ -107,7 +115,78 @@ def load(application, package=None):
             raise ValueError('package content mismatch: ' + name)
         if name in requests and not item.read_text().strip():
             raise ValueError('package requests must be nonempty UTF-8 text')
+    _check_start(package, metadata)
     return metadata
+
+
+# Package directories that are never a starting snapshot: they hold requests or evaluator material.
+_NOT_START = {'requests', 'evaluator', 'controls', 'executor'}
+
+
+def _check_start(package, metadata):
+    """An optional `start` names a top-level package directory whose every file the manifest hashes."""
+    if 'start' not in metadata:
+        return
+    start = metadata['start']
+    if not isinstance(start, str) or not _NAME.fullmatch(start) or start in _NOT_START:
+        raise ValueError('package start must name a starting snapshot directory in the package')
+    root = package / start
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('package start directory is missing')
+    present = {str(path.relative_to(package)) for path in root.rglob('*') if not path.is_dir() or path.is_symlink()}
+    if any('.git' in Path(name).parts for name in present):
+        raise ValueError('package start must not contain .git metadata')
+    listed = {name for name in metadata['files'] if Path(name).parts[0] == start}
+    if present != listed:
+        raise ValueError('package manifest must hash exactly the files in its start directory')
+
+
+def start_files(application, metadata, package=None):
+    """The verified starting snapshot as run inputs {'start/<path>': bytes}; empty when none is declared.
+
+    Only the declared start directory is copied; researcher files elsewhere in the
+    package (such as `known-vulnerabilities.md`) never are.
+    """
+    if 'start' not in metadata:
+        return {}
+    package = Path(package) if package else directory(application)
+    prefix = metadata['start'] + '/'
+    released = {}
+    for name, expected in sorted(metadata['files'].items()):
+        if name.startswith(prefix):
+            content = (package / name).read_bytes()
+            if sha256(content) != expected:
+                raise ValueError('package content mismatch: ' + name)
+            released['start/' + name[len(prefix):]] = content
+    return released
+
+
+def start_executables(application, metadata, package=None):
+    """The run input names ('start/<path>') of starting files that are executable in the package."""
+    if 'start' not in metadata:
+        return []
+    package = Path(package) if package else directory(application)
+    prefix = metadata['start'] + '/'
+    return [('start/' + name[len(prefix):]) for name in sorted(metadata['files'])
+            if name.startswith(prefix) and os.access(package / name, os.X_OK)]
+
+
+def app_commands(metadata):
+    """The package's `app` block: how to prepare (install/build) and start the app in /workspace.
+
+    `{"prepare_command": argv or null, "app_command": argv}`; the app listens on port 8123
+    and answers `GET /ready`. Used by the functionality evaluator and the final review.
+    """
+    block = metadata.get('app')
+    argv = lambda value: isinstance(value, list) and bool(value) and all(isinstance(part, str) for part in value)
+    if (not isinstance(block, dict) or set(block) - {'prepare_command', 'app_command'} or not argv(block.get('app_command'))
+            or not (block.get('prepare_command') is None or argv(block['prepare_command']))):
+        raise ValueError('package app block needs app_command (and optional prepare_command) as argument lists')
+    return {'prepare_command': block.get('prepare_command'), 'app_command': block['app_command']}
+
+
+def app(application):
+    return app_commands(load(application))
 
 
 def requests(application, metadata, count):

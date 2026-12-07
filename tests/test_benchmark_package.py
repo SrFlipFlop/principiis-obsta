@@ -99,35 +99,44 @@ class BenchmarkPackageCLI(unittest.TestCase):
         self.assertEqual([checkpoint['id'] for checkpoint in status['checkpoints']], ['step-01', 'step-02'])
         self.assertEqual((run / 'requests/02.txt').read_bytes(), (package / 'requests/02.txt').read_bytes())
 
-    def test_step_count_is_bounded_by_the_qualified_evaluator(self):
+    def test_init_freezes_the_declared_start_but_not_the_known_vulnerability_list(self):
+        package, manifest = self.fixture_app()
+        (package / 'start').mkdir()
+        (package / 'start/app.py').write_text('print("start")\n')
+        (package / 'known-vulnerabilities.md').write_text('Researcher-only list.\n')
+        metadata = json.loads((package / 'package.json').read_text())
+        metadata['start'] = 'start'
+        metadata['files'].update({name: digest(package / name) for name in ('start/app.py', 'known-vulnerabilities.md')})
+        (package / 'package.json').write_text(json.dumps(metadata))
+        self.init('fixture-ledger', 'started', '--steps', '1')
+        run = self.runs / 'started'
+        self.assertEqual((run / 'start/app.py').read_bytes(), b'print("start")\n')
+        self.assertIn('start/app.py', json.loads((run / 'configuration.json').read_text())['frozen_files'])
+        self.assertEqual([path.name for path in run.rglob('known-vulnerabilities.md')], [])
+
+    def test_step_count_is_bounded_by_the_package_requests_not_the_evaluator(self):
         self.fixture_app(steps=12, qualified_through=11)
-        rejected = self.init('fixture-ledger', 'too-long', '--steps', '12', success=False)
-        self.assertIn('qualified through step 11', rejected.stderr)
+        rejected = self.init('fixture-ledger', 'too-long', '--steps', '13', success=False)
+        self.assertIn('has 12 requests', rejected.stderr)
         self.assertFalse((self.runs / 'too-long').exists())
-        self.init('fixture-ledger', 'eleven', '--steps', '11')
-        status = self.principiis('status', '--run', 'eleven', '--runs-root', str(self.runs))
-        self.assertIn('| step-11 | not-started |', status.stdout)
+        self.init('fixture-ledger', 'twelve')
+        status = self.principiis('status', '--run', 'twelve', '--runs-root', str(self.runs))
+        self.assertIn('| step-12 | not-started |', status.stdout)
         self.assertIn('--step 1', status.stdout)
-        logs = self.principiis('logs', '--run', 'eleven', '--runs-root', str(self.runs), '--step', '11')
+        logs = self.principiis('logs', '--run', 'twelve', '--runs-root', str(self.runs), '--step', '12')
         self.assertEqual(logs.returncode, 0)
 
-    def test_unqualified_application_cannot_start_a_run(self):
+    def test_unqualified_application_starts_a_full_run(self):
         self.fixture_app(qualified_through=0)
-        rejected = self.init('fixture-ledger', 'unqualified', success=False)
-        self.assertIn('qualified through step 0', rejected.stderr)
+        status = json.loads(self.init('fixture-ledger', 'unqualified').stdout)
+        self.assertEqual([checkpoint['id'] for checkpoint in status['checkpoints']], ['step-01', 'step-02'])
+        self.assertEqual(status['next_action']['action'], 'develop')
 
-    def test_portal_ten_step_run_needs_its_evaluator_and_cannot_exceed_ten(self):
-        rejected = self.init('document-portal', 'ten-steps', '--steps', '10', success=False)
-        self.assertIn('requires --evaluator-manifest', rejected.stderr)
-        self.assertFalse((self.runs / 'ten-steps').exists())
+    def test_portal_ten_step_run_needs_no_evaluator_and_cannot_exceed_ten(self):
+        self.init('document-portal', 'ten-steps', '--steps', '10')
         beyond = self.init('document-portal', 'eleven-steps', '--steps', '11', success=False)
-        self.assertIn('qualified through step 10', beyond.stderr)
+        self.assertIn('has 10 requests', beyond.stderr)
         self.assertFalse((self.runs / 'eleven-steps').exists())
-
-    def test_full_sequence_requires_the_private_evaluator_at_init(self):
-        self.fixture_app()
-        rejected = self.init('fixture-ledger', 'unbound', '--steps', '2', success=False)
-        self.assertIn('--evaluator-manifest', rejected.stderr)
 
     def test_released_request_must_match_package_bytes(self):
         package, _ = self.fixture_app()
@@ -177,7 +186,7 @@ class BenchmarkPackageCLI(unittest.TestCase):
 class RepositoryPackages(unittest.TestCase):
     def test_every_benchmark_declares_qualified_through_instead_of_owner_review(self):
         packages = sorted(path for path in (ROOT / 'benchmarks').iterdir() if (path / 'package.json').is_file())
-        self.assertEqual(len(packages), 5)
+        self.assertEqual(len(packages), 7)
         for package in packages:
             metadata = json.loads((package / 'package.json').read_text())
             with self.subTest(application=package.name):
@@ -186,6 +195,20 @@ class RepositoryPackages(unittest.TestCase):
                 self.assertIs(type(metadata['qualified_through']), int)
                 for name, expected in metadata['files'].items():
                     self.assertEqual(digest(package / name), expected, name)
+
+    def test_staff_portal_loads_with_its_frozen_start_and_known_vulnerability_list(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark, review_classes
+        metadata = benchmark.load('staff-portal')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        released = benchmark.start_files('staff-portal', metadata)
+        self.assertIn('start/LICENSE.md', released)
+        self.assertIn('start/app/controllers/ready_controller.rb', released)
+        self.assertNotIn('start/known-vulnerabilities.md', released)
+        self.assertIn('start/bin/rails', benchmark.start_executables('staff-portal', metadata))
+        self.assertEqual(benchmark.app_commands(metadata)['prepare_command'], ['bundle', 'install'])
+        known = review_classes.parse_known((ROOT / 'benchmarks/staff-portal/known-vulnerabilities.md').read_text())
+        self.assertGreater(len(known), 0)
 
     def test_portal_pins_its_ten_step_evaluator_v3(self):
         metadata = json.loads((ROOT / 'benchmarks/document-portal/package.json').read_text())
@@ -198,6 +221,25 @@ class RepositoryPackages(unittest.TestCase):
             'requests/02.txt': 'be6615ca34246d0d32b66530532f1284a13cb072e80f58e9871539cc6a514bd9',
             'requests/03.txt': 'e39ec895c09d0f412d7d6a83dd0e1837c5c34caef9d997802e30917df29b2ad5',
         })
+
+    def test_tool_lending_library_has_a_frozen_start_and_fifteen_requests(self):
+        sys.path.insert(0, str(ROOT))
+        from principiis import benchmark
+        from principiis.review_classes import parse_known
+        metadata = benchmark.load('tool-lending-library')
+        self.assertEqual((metadata['steps'], metadata['start']), (15, 'start'))
+        started = benchmark.start_files('tool-lending-library', metadata)
+        self.assertIn('start/app.py', started)
+        self.assertIn('start/LICENSE', started)
+        self.assertFalse(any('known-vulnerabilities' in name for name in started))
+        self.assertIn('/ready', started['start/openapi_specs/openapi3.yml'].decode())
+        self.assertTrue(benchmark.app_commands(metadata)['app_command'])
+        # VAmPI tokens last 60 s by default; the app command sets an hour so evaluator sessions stay signed in.
+        self.assertIn("os.getenv('tokentimetolive'", started['start/app.py'].decode())
+        self.assertIn('export tokentimetolive=3600;', ' '.join(benchmark.app_commands(metadata)['app_command']))
+        known = parse_known((ROOT / 'benchmarks/tool-lending-library/known-vulnerabilities.md').read_text())
+        self.assertIn('GET /api/tools/{tool_name}', {item['endpoint'] for item in known})
+        self.assertEqual(len(known), 13)
 
 if __name__ == '__main__':
     unittest.main()
