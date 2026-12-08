@@ -156,6 +156,9 @@ def build(store):
             'stderr': str(directory / 'executor.stderr') if directory else None,
             'snapshot_manifest_sha256': digest(directory / 'snapshot.json')
             if complete and (directory / 'snapshot.json').is_file() else None,
+            # Attempts lost to an expired Codex login: batch retries them without spending the development budget.
+            'authentication_failures': sum(1 for attempt in attempts if not attempt.completed
+                                           and authentication_failure(attempt.directory / 'executor.stdout')),
             'failure_reason': 'codex_authentication' if directory and not complete
             and authentication_failure(directory / 'executor.stdout') else None,
             'assessments': step_assessments,

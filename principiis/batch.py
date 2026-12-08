@@ -53,6 +53,8 @@ def advance(args, *, execute=None, interrupted=lambda: False):
 
     previous = None
     try:
+        # Steps that already failed on the login when this batch started: the owner has refreshed it since.
+        login_refreshed = {c['id'] for c in load()['checkpoints'] if c['failure_reason'] == 'codex_authentication'}
         while True:
             report = load()
             if interrupted():
@@ -70,11 +72,17 @@ def advance(args, *, execute=None, interrupted=lambda: False):
                 # The functionality retry (#129) is part of the loop, not a failed development attempt.
                 functionality_retry = checkpoint['status'] == pipeline.FUNCTIONALITY_MISSING
                 # The budget counts development attempts only: a failed functionality retry still gets a normal retry.
-                development_attempts = checkpoint['attempts'] - checkpoint['functionality_retries']
-                if not functionality_retry and (development_attempts >= args.max_dev_attempts
-                                                or checkpoint['failure_reason'] == 'codex_authentication'):
-                    return {'status': 'blocked', 'reason': f'{step}: {next_action["explanation"]}'
-                            if checkpoint['failure_reason'] else f'{step}: batch development attempt limit reached'}
+                # Neither does an attempt lost to an expired login. A login failure blocks the batch; once the owner
+                # refreshes the login, rerunning batch retries that step once, so a still-broken login can't loop.
+                authentication = checkpoint['failure_reason'] == 'codex_authentication'
+                development_attempts = (checkpoint['attempts'] - checkpoint['functionality_retries']
+                                        - checkpoint.get('authentication_failures', 0))
+                if authentication and step not in login_refreshed:
+                    return {'status': 'blocked', 'reason': f'{step}: {next_action["explanation"]}'}
+                if authentication:
+                    login_refreshed.discard(step)
+                elif not functionality_retry and development_attempts >= args.max_dev_attempts:
+                    return {'status': 'blocked', 'reason': f'{step}: batch development attempt limit reached'}
             if action not in ('develop', 'retry', *CLEANUP_ACTIONS):
                 return {'status': 'blocked', 'reason': f'{action}: {next_action["explanation"]}'}
             execute(step_args(args, action, step))
