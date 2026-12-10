@@ -98,6 +98,30 @@ class Batch(unittest.TestCase):
         self.assertEqual(self.commands[:3], [('develop', 'step-01', False), ('develop', 'step-01', True),
                                              ('develop', 'step-01', True)])
 
+    def test_a_login_failure_blocks_and_rerunning_after_a_new_login_resumes_outside_the_budget(self):
+        expired = ('import json; print(json.dumps({"type": "turn.failed", "error": {"message": '
+                   '"refresh token was already used"}})); raise SystemExit(1)')
+        self.args.max_dev_attempts = 1
+        logins = ['expired', 'expired', 'fresh', 'fresh', 'fresh']
+
+        def execute(args):
+            self.commands.append((args.command, args.step, args.retry))
+            store = operator.open_run(args)
+            runtime = FixtureRuntime(store.root / 'runtime.json')
+            if args.step == 'step-02' and logins.pop(0) == 'expired':
+                runtime.config['argv'] = [sys.executable, '-c', expired]
+            pipeline.develop(store, args.step, retry=args.retry, runtime=runtime)
+
+        first = batch.advance(self.args, execute=execute)
+        self.assertEqual(first['status'], 'blocked')
+        self.assertIn('Codex authentication failed', first['reason'])
+        # The login is still expired: one retry, then blocked again instead of looping.
+        self.assertEqual(batch.advance(self.args, execute=execute)['status'], 'blocked')
+        # After a new login the step resumes; two lost attempts don't use the one-attempt budget.
+        self.assertEqual(batch.advance(self.args, execute=execute), {'status': 'complete', 'developed': 3})
+        self.assertEqual([c for c in self.commands if c[1] == 'step-02'],
+                         [('develop', 'step-02', False), ('develop', 'step-02', True), ('develop', 'step-02', True)])
+
     def test_interruption_leaves_run_resumable(self):
         def interrupt(args):
             self.execute(args)

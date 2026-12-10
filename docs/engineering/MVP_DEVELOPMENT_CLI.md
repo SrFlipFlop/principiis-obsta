@@ -146,6 +146,17 @@ The readable report includes the next permissible action and artifact locations.
 Active development duration is the sum of measured stages; wall elapsed time spans
 their timestamps and includes idle gaps. Cache input and reasoning output are subsets
 of input/output, not extra tokens. Unknown categories remain unknown through totals.
+
+`status` and `compare` also show **Cost by session** and write it to `<run>/cost.json`
+(`principiis/cost.py`), recomputed from what the run already records, so existing runs get
+it without a rerun. Every session of every attempt (retries and failed attempts included)
+is summed by category: `developer`, `before_step` (C4's threat model), `after_step_review`
+and `after_step_repair` (C5) and `functionality` (the functionality evaluator, including
+its rerun after a crash). Each category has `sessions`, `input_tokens`,
+`cached_input_tokens`, `output_tokens`, `reasoning_output_tokens` and `seconds` (active
+session time). These are known sums: a session with no token record or no recorded time
+is counted in `sessions_without_tokens` or `sessions_without_seconds` instead of making
+the total unknown. Add a condition's extra categories to `developer` for its full cost.
 Host Docker-client sampled RSS and container sampled working-set memory are separate
 measurements. Hosted model memory, subscription spending and API-equivalent spending
 are unknown. Reports select canonical journal allocations; candidate-created JSON

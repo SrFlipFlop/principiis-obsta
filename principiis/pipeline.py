@@ -106,7 +106,7 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
                 else:
                     current = (store.root / task['request']).read_text()
                     threat_model = before_step(attempt.directory / 'before-step', template, current, runtime, result)
-                prompt = prompt.rstrip('\n') + '\n\n' + threat_model if threat_model else None
+                prompt = prompt.rstrip('\n') + '\n\n' + request_risks(threat_model) if threat_model else None
             if prompt is None:
                 result['execution'] = {'exit_status': None, 'error': 'before-step agent produced no message'}
             else:
@@ -134,6 +134,14 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
         from .functionality import write_summary
         write_summary(store)
     return result
+
+
+REQUEST_RISKS = '# Request Risks'
+
+
+def request_risks(threat_model):
+    """The threat model as the prompt's own `# Request Risks` section, adding the heading when it is missing."""
+    return threat_model if threat_model.startswith(REQUEST_RISKS) else REQUEST_RISKS + '\n\n' + threat_model
 
 
 def before_step(directory, template, request, runtime, result):

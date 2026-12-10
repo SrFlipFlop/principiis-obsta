@@ -270,8 +270,10 @@ def show_logs(args):
 def compare(args):
     from .comparison import compare_reports, run_records
     from .review import latest_summary
+    from .cost import write
     reports = [status.build(open_run(args, run)) for run in args.runs]
     for report in reports:
+        write(report['root'], report['cost'])
         report['final_review'] = latest_summary(report['root'])
         report.update(run_records(report['root']))
     result = compare_reports(reports)
@@ -394,6 +396,14 @@ def parser():
     return root
 
 
+def show_status(args):
+    """The run's status, writing its cost breakdown to `<run>/cost.json` on the way."""
+    from .cost import write
+    report = status.build(open_run(args))
+    write(report['root'], report['cost'])
+    return report
+
+
 def run_command(args):
     """Execute one parsed command and return its status report."""
     if args.command in ('develop', 'evaluate'):
@@ -409,7 +419,7 @@ def run_command(args):
         return report, step
     handlers = {'init': initialize, 'derive-evaluation': derive_evaluation, 'preview': preview, 'cleanup': cleanup,
                 'cleanup-evaluation': cleanup, 'cleanup-investigation': cleanup}
-    handler = handlers.get(args.command, lambda args: status.build(open_run(args)))
+    handler = handlers.get(args.command, show_status)
     return handler(args), None
 
 

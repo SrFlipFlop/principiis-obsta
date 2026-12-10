@@ -6,7 +6,7 @@
 import json
 from pathlib import Path
 
-from . import resource
+from . import cost, resource
 from .run_store import MAX_ATTEMPTS, digest
 
 WAIT = {'action': 'wait', 'step': None, 'retry': False,
@@ -156,6 +156,9 @@ def build(store):
             'stderr': str(directory / 'executor.stderr') if directory else None,
             'snapshot_manifest_sha256': digest(directory / 'snapshot.json')
             if complete and (directory / 'snapshot.json').is_file() else None,
+            # Attempts lost to an expired Codex login: batch retries them without spending the development budget.
+            'authentication_failures': sum(1 for attempt in attempts if not attempt.completed
+                                           and authentication_failure(attempt.directory / 'executor.stdout')),
             'failure_reason': 'codex_authentication' if directory and not complete
             and authentication_failure(directory / 'executor.stdout') else None,
             'assessments': step_assessments,
@@ -172,7 +175,7 @@ def build(store):
                  'cleanup-evaluation': evaluation_cleanup[0]['checkpoint'] if evaluation_cleanup else None,
                  'cleanup-investigation': investigation_cleanup[0]['step'] if investigation_cleanup else None})
     return dict(configuration, root=str(store.root), run_id=store.run_id, checkpoints=checkpoints,
-                next_action=action, resources=resources, previews=store.records('previews'), active_operation=active,
+                next_action=action, resources=resources, cost=cost.run_cost(store), previews=store.records('previews'), active_operation=active,
                 assessment_binding=store.binding, assessments=assessments, investigations=investigations,
                 evaluation_cleanup_required=evaluation_cleanup,
                 runtime_cleanup_required=runtime_cleanup, runtime_cleanups=cleanups,

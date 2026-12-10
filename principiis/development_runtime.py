@@ -324,7 +324,7 @@ def preflight_run(docker, args, *, timeout=20, env=None):
         try:
             result = subprocess.run(docker_command(docker, ['rm', '-f', name]),
                 capture_output=True, text=True, env=docker_environment(), timeout=20)
-            missing = bool(re.fullmatch(r'(?:Error response from daemon: )?No such container: ' + re.escape(name), result.stderr.strip()))
+            missing = bool(re.fullmatch(r'(?:Error response from daemon: )?No such container: ' + re.escape(name), docker_error(result.stderr)))
             if result.returncode and not missing:
                 raise ValueError('preflight cleanup failed for ' + name + ': ' + redact(result.stderr[-2000:]))
         except (OSError, ValueError, subprocess.TimeoutExpired) as cleanup_error:
@@ -481,7 +481,7 @@ def cleanup_runtime(allocation_path, config_path, output):
         result = subprocess.run(argv,capture_output=True,text=True,env=docker_environment(),timeout=20)
         stdout, stderr = result.stdout,result.stderr
         record['exit_status'] = result.returncode
-        missing = bool(re.fullmatch(r'(?:Error response from daemon: )?No such container: '+re.escape(name),stderr.strip()))
+        missing = bool(re.fullmatch(r'(?:Error response from daemon: )?No such container: '+re.escape(name),docker_error(stderr)))
         if result.returncode == 0 or missing:
             record['egress_argvs'] = [docker_command(docker, v) for v in egress_argvs]
             for egress_argv in egress_argvs:
@@ -705,7 +705,9 @@ class DevelopmentRuntime:
             if in_volume and proxy is not None:
                 # The development container ran: bring its workspace back, deletions included.
                 try:
-                    self.unload_workspace(volume, workspace, token)
+                    omitted = self.unload_workspace(volume, workspace, token)
+                    if omitted:
+                        evidence['workspace_case_collisions_omitted'] = omitted
                     copied_out = True
                 except (OSError, ValueError, subprocess.TimeoutExpired, tarfile.TarError) as error:
                     # Never a completed attempt on a workspace that did not come back. The
@@ -784,13 +786,14 @@ class DevelopmentRuntime:
             with tempfile.TemporaryFile() as archive:
                 copy(self.config['docker'], ['cp', volume['loader'] + ':/po-volume/workspace', '-'], stdout=archive)
                 archive.seek(0)
-                extract_workspace(archive, staging)
+                omitted = extract_workspace(archive, staging)
         except BaseException:
             remove_tree(staging)
             raise
         os.rename(workspace, previous)
         os.rename(staging, workspace)
         remove_tree(previous)
+        return omitted
 
     def start_egress(self, egress, model_token=''):
         """Create the internal network and its proxy; see `start_egress` (module level)."""
@@ -873,6 +876,11 @@ def extract_workspace(archive, destination):
     hard links within the tree and FIFOs. Every member must name a new path whose
     ancestors are directories this extraction created, so no member can escape through
     `..`, an absolute name or a symlink. Set-ID and sticky bits are dropped.
+
+    A member whose name differs only in case from one already extracted (Rails' Sprockets
+    cache has `-l` and `-L`) cannot coexist on a case-insensitive host such as macOS APFS: it
+    is left out with everything under it. Returns those left-out paths, relative to the
+    workspace. An exact repeat is still an error.
     """
     def target(name):
         parts = name.rstrip('/').split('/')
@@ -884,16 +892,22 @@ def extract_workspace(archive, destination):
                 raise ValueError(f'workspace archive member {name!r} is under a non-directory')
         return path
 
-    directories = []
+    directories, omitted = [], []
     with tarfile.open(fileobj=archive, mode='r:') as tar:
         for member in tar:
             if not directories and (member.name.rstrip('/') != 'workspace' or not member.isdir()):
                 raise ValueError('workspace archive must start with the workspace directory')
             if directories and member.name.rstrip('/') == 'workspace':
                 raise ValueError('workspace archive repeats the workspace directory')
+            relative = member.name.rstrip('/').removeprefix('workspace/')
+            if any(relative.startswith(skipped + '/') for skipped in omitted):
+                continue
             path = destination if not directories else target(member.name)
             if path != destination and os.path.lexists(path):
-                raise ValueError(f'workspace archive member {member.name!r} appears twice')
+                if path.name in os.listdir(path.parent):
+                    raise ValueError(f'workspace archive member {member.name!r} appears twice')
+                omitted.append(relative)
+                continue
             mode = member.mode & 0o777
             if member.isdir():
                 os.mkdir(path, 0o700)
@@ -919,6 +933,7 @@ def extract_workspace(archive, destination):
     for path, mode, mtime in reversed(directories):
         os.chmod(path, mode)
         os.utime(path, (mtime, mtime))
+    return omitted
 
 
 def remove_tree(path):
@@ -938,6 +953,11 @@ def proxy_environment(address=GATEWAY_NAME):
     return [item for key, value in package_environment(address).items() for item in ('--env', f'{key}={value}')]
 
 
+def docker_error(stderr):
+    """The daemon's error message, without the `exit status N` line Docker CLI 29.9 appends."""
+    return re.sub(r'\n?exit status \d+\s*$', '', stderr.strip()).strip()
+
+
 def remove(docker, argv):
     """Remove a container, network or volume, treating one that is already gone as removed."""
     result = subprocess.run(docker_command(docker, argv), capture_output=True, text=True,
@@ -945,6 +965,6 @@ def remove(docker, argv):
     name = re.escape(argv[-1])
     missing = re.fullmatch(rf'(?:Error response from daemon: )?(?:No such (?:container|network): {name}|network {name} not found'
                            rf'|get {name}: no such volume)',
-                           result.stderr.strip())
+                           docker_error(result.stderr))
     if result.returncode and not missing:
         raise ValueError(f'Docker {" ".join(argv[:2])} failed: {redact(result.stderr[-2000:])}')

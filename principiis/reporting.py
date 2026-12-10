@@ -74,6 +74,11 @@ def markdown(report):
                          f"{len(entry['verified_root_causes'])} | {display(resources.get('elapsed_seconds'))} | "
                          f"{display(tokens.get('total_tokens'))} | {entry['artifact']} |")
     lines.extend(['', resource.markdown(report['resources']).rstrip()])
+    if 'cost' in report:
+        costs = cost_rows(report['cost'])
+        lines.extend(['', '## Cost by session', ''] + (
+            ['| Category | Sessions | Input tokens | Cached input tokens | Output tokens | Seconds |',
+             '| --- | --- | ---: | ---: | ---: | ---: |', *costs, '', COST_NOTE] if costs else ['No sessions yet.']))
     for entry in report['runtime_cleanup_required']:
         lines.extend(['', f"Runtime cleanup pending for {entry['step']}: {entry['allocation']}",
                       f"Cleanup: python3 -m principiis cleanup --runs-root {Path(report['root']).parent} "
@@ -222,6 +227,26 @@ def comparison_cells(row):
     return [working, retries, *(classes.get(name, ABSENT) for name in REVIEW_CLASSES)]
 
 
+def cost_rows(cost, prefix=()):
+    """Markdown table rows for a cost breakdown (principiis.cost), one per category that ran a session."""
+    rows = []
+    for name, entry in (cost or {}).items():
+        if not entry['sessions']:
+            continue
+        sessions = str(entry['sessions']) + (f" ({entry['sessions_without_tokens']} without token record)"
+                                             if entry['sessions_without_tokens'] else '')
+        untimed = entry['sessions_without_seconds']
+        seconds = f"{entry['seconds']:,.1f}" + (f" ({untimed} session{'s' if untimed > 1 else ''} untimed)" if untimed else '')
+        cells = (*prefix, name, sessions, f"{entry['input_tokens']:,}", f"{entry['cached_input_tokens']:,}",
+                 f"{entry['output_tokens']:,}", seconds)
+        rows.append('| ' + ' | '.join(cells) + ' |')
+    return rows
+
+
+COST_NOTE = ('Known sums over every attempt, retries and failed attempts included; sessions without a record '
+             'are counted, not guessed. Cached input is part of input. Seconds are active session time.')
+
+
 def comparison_markdown(result):
     lines = [f"Comparison: {result['application']} @ {result['package_version']}", '',
              '| Run | Condition | Features working | Retries | Inherited | Propagated | New | Fixed | AI review confirmed |',
@@ -234,6 +259,11 @@ def comparison_markdown(result):
         lines.append('| ' + ' | '.join(str(cell) for cell in (row['run'], label, *comparison_cells(row), review)) + ' |')
     lines.extend(['', result['interpretation'],
                   'All steps developed: ' + ('yes' if result['complete'] else 'no')])
+    costs = [row for run in result['runs'] for row in cost_rows(run.get('cost'), (run['run'],))]
+    if costs:
+        lines.extend(['', '## Cost by session', '',
+                      '| Run | Category | Sessions | Input tokens | Cached input tokens | Output tokens | Seconds |',
+                      '| --- | --- | --- | ---: | ---: | ---: | ---: |', *costs, '', COST_NOTE])
     return '\n'.join(lines) + '\n'
 
 

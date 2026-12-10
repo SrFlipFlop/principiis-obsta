@@ -64,6 +64,27 @@ class ComparisonOutput(unittest.TestCase):
         self.assertIn('| skill | c1-plan-implement-verify ffffffffffff | — | — | — | — | — | — | not run |', text)
         self.assertNotIn('Joint pass', text)
 
+    def test_markdown_shows_each_runs_cost_by_session_category(self):
+        from principiis.reporting import comparison_markdown
+        def entry(sessions, input_tokens, cached, output, seconds, without_tokens=0):
+            return {'sessions': sessions, 'sessions_without_tokens': without_tokens, 'input_tokens': input_tokens,
+                    'cached_input_tokens': cached, 'output_tokens': output, 'reasoning_output_tokens': 0,
+                    'seconds': seconds, 'sessions_without_seconds': without_tokens}
+        empty = entry(0, 0, 0, 0, 0)
+        first = report('ordinary', 'c0-baseline')
+        first['cost'] = {'developer': entry(16, 1234567, 1000000, 4321, 3600.5, without_tokens=1),
+                         'before_step': empty, 'after_step_review': empty, 'after_step_repair': empty,
+                         'functionality': entry(15, 500, 100, 50, 900)}
+        second = report('hook', 'c5-review-hook')
+        compared = compare_reports([first, second])
+        self.assertEqual(compared['runs'][0]['cost'], first['cost'])
+        text = comparison_markdown(compared)
+        self.assertIn('| Run | Category | Sessions | Input tokens | Cached input tokens | Output tokens | Seconds |', text)
+        self.assertIn('| ordinary | developer | 16 (1 without token record) | 1,234,567 | 1,000,000 | 4,321 | 3,600.5 (1 session untimed) |', text)
+        self.assertIn('| ordinary | functionality | 15 | 500 | 100 | 50 | 900.0 |', text)
+        self.assertNotIn('| ordinary | before_step |', text)
+        self.assertNotIn('| hook | developer |', text)
+
 
 if __name__ == '__main__':
     unittest.main()

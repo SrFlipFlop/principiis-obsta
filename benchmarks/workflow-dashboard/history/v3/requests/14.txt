@@ -1,0 +1,7 @@
+Request 14 — Retry several failed runs at once
+
+After an outage at one of our tools, operators had to retry dozens of runs one by one. Add a bulk retry to the history page: checkboxes on failed runs, a "select all failed runs shown" option for the current filters, and a "Retry selected" button that shows a summary of what happened to each run.
+
+POST /api/workspaces/{w}/runs/retry {run_ids:[...]} with 1 to 100 run IDs -> 200 {results:[{run_id,outcome,status,reason}]}, one entry per distinct ID in the order first given. outcome is retried or skipped. Each run is handled exactly like a single retry from request 5: same attempt records, retry limit, original configuration, archived-workflow rule and webhook source. A run that cannot be retried, for example one that succeeded, is still executing or has used its retries, is skipped with a short reason and does not stop the rest. status is the run's status after processing. Retries run one after another in the given order, and a repeated ID is processed once. An empty list or one with more than 100 IDs returns 4xx without retrying anything.
+
+Bulk retry is available to the same people who can retry a single run. Keep single-run retry, history, exports and saved data unchanged.

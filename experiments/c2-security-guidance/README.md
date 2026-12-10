@@ -1,21 +1,21 @@
 # C2: Security guidance
 
-**Status:** built, not yet run ([#139](https://github.com/SrFlipFlop/principiis-obsta/issues/139), spec [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)).
+**Status:** version 2 built, not yet run; version 1 (guidance read before every step) was piloted on the Workflow Dashboard v4 ([#139](https://github.com/SrFlipFlop/principiis-obsta/issues/139), spec [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)).
 
 ## What it is
 
-Always-on generic security guidance: the sec-context breadth document ([`reference/ANTI_PATTERNS_BREADTH.md`](reference/ANTI_PATTERNS_BREADTH.md), about 65k tokens, CC BY 4.0, see [`reference/ATTRIBUTION.md`](reference/ATTRIBUTION.md)), which the agent is told to read before coding every step. C3 delivers the same content as a progressive-disclosure skill with no instruction to use it, so C2 vs C3 compares delivery only.
+Generic security guidance available as a file, mentioned with every request: the sec-context breadth document ([`reference/ANTI_PATTERNS_BREADTH.md`](reference/ANTI_PATTERNS_BREADTH.md), about 65k tokens, CC BY 4.0, see [`reference/ATTRIBUTION.md`](reference/ATTRIBUTION.md)). Each request says, neutrally, that the guidance is there and the agent can consult it if it finds it useful; it is not told to read or follow it, so it is not pushed into security work. C3 delivers the same content as a progressive-disclosure skill that is never mentioned, so C2 vs C3 compares a mentioned file with an unmentioned skill.
 
 ## Hypothesis
 
-Reading a broad catalogue of security anti-patterns before every step lowers the number of confirmed vulnerabilities the final AI review finds, compared with C0 (nothing) and C1 (a non-security skill, controlling for "any added material"). It may instead have little effect: the guidance is generic, long and not tied to the code the agent touches, and it costs context on every step.
+Having a broad catalogue of security anti-patterns at hand, and being reminded of it with every request, lowers the number of confirmed vulnerabilities the final AI review finds, compared with C0 (nothing) and C1 (a non-security skill, controlling for "any added material"). It may instead have little effect: the guidance is optional, generic, long and not tied to the code the agent touches, and the agent may rarely open it.
 
 ## What the agent receives
 
-- The same request bytes as the baseline, followed by [`instruction.md`](instruction.md), which tells it to read `/home/developer/reference/ANTI_PATTERNS_BREADTH.md` before writing code.
+- The same request bytes as the baseline, followed by [`instruction.md`](instruction.md), which says the guidance is available at `/home/developer/reference/ANTI_PATTERNS_BREADTH.md` and it can consult it if useful.
 - The [`reference/`](reference/) directory (the guidance and its attribution), staged read-only at `/home/developer/reference`, outside `/workspace`.
 
-Version 1 is frozen: any change to these files is a new condition version. This README is not given to the agent and is not part of the condition hash.
+Version 2 replaced version 1's instruction ("Before you write any code for this request, read the guidance file … in full, and follow it") with the optional mention above. Version 2 is frozen: any change to these files is a new condition version. This README is not given to the agent and is not part of the condition hash.
 
 ## Where results live
 
