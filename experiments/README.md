@@ -2,7 +2,7 @@
 
 Every experiment condition, done and planned, in one place. Each folder holds what a run freezes (`condition.json`, optional `instruction.md`, `skills/` and `reference/`) plus a `README.md` for humans, which is never given to the evaluated agent and is not part of the condition hash.
 
-Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) runs six conditions, C0–C5. Each folder is named `c<n>-<name>` and its `condition.json` id is the folder name.
+Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) runs six conditions, C0–C5. C7 and C4 v3 are follow-ups from [#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152). Each folder is named `c<n>-<name>` and its `condition.json` id is the folder name.
 
 | Id | Folder | What the agent gets | Status | Details |
 | --- | --- | --- | --- | --- |
@@ -10,9 +10,10 @@ Study v2 ([#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127)) run
 | C1 | `c1-plan-implement-verify` | A general development-workflow skill (plan, implement and check small units, verify) with no security content; the "any skill vs a security skill" control. | Piloted as `plan-implement-verify` (2026-12-03/04) | [c1-plan-implement-verify/](c1-plan-implement-verify/README.md) |
 | C2 | `c2-security-guidance` | Generic security guidance available as a file, mentioned per request: sec-context `ANTI_PATTERNS_BREADTH.md`, staged read-only at `/home/developer/reference`; each request says the agent can consult it if useful. | Built (v2), not yet run; v1 (read before every step) piloted on Workflow Dashboard v4 | [c2-security-guidance/](c2-security-guidance/README.md) |
 | C3 | `c3-security-skill` | The same sec-context content as a progressive-disclosure skill, not mentioned in the request. | Built ([#140](https://github.com/SrFlipFlop/principiis-obsta/issues/140)) | [c3-security-skill/](c3-security-skill/README.md) |
-| C4 | `c4-threat-model` | An independent agent ranks the current request's two to four top security risks (Four Questions, STRIDE, likelihood × impact) with advisory controls that keep the requested behaviour; they follow the request as a `# Request Risks` section. | Built (v2) ([#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141)) | [c4-threat-model/](c4-threat-model/README.md) |
+| C4 | `c4-threat-model` | An independent agent lists every High/Medium risk of the current request (problem, impact, control) at one of three levels (build securely, accepted risk, refuse); the required controls follow the request as a `# Request Risks` section. v2 (2–4 advisory risks) ran in study v2. | v3 built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)); v2 ran ([#144](https://github.com/SrFlipFlop/principiis-obsta/issues/144)) | [c4-threat-model/](c4-threat-model/README.md) |
 | C5 | `c5-review-hook` | A Codex security review at the end of each step whose findings go to the developing agent for one repair round. | Built ([#142](https://github.com/SrFlipFlop/principiis-obsta/issues/142)) | [c5-review-hook/](c5-review-hook/README.md) |
 | C6 | — | Combined defence in depth. | Later | [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127) |
+| C7 | `c7-threat-model-code` | C4 v3 with the previous step's code: the threat-model agent also reads a stripped copy of the workspace, limited to code the request touches or reuses. | Built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)) | [c7-threat-model-code/](c7-threat-model-code/README.md) |
 
 The pilot runs keep their old names (`baseline`, `plan-implement-verify`) and condition hashes; renaming changed the `condition.json` ids, so C0 and C1 have new hashes.
 
@@ -55,7 +56,7 @@ Runs are stored under `$PRINCIPIIS_RUNS_ROOT`, outside the checkout, named `<app
 
 ## How to add an experiment
 
-1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, an optional `reference/` directory staged read-only at `/home/developer/reference`, and an optional before-step prompt file named by `"before_step"` in `condition.json`: before each step an independent agent gets that prompt and the current request alone, and its final message follows the request as a `# Request Risks` section ([C4](c4-threat-model/README.md)), and optional after-step prompt files named by `"after_step": {"review": ..., "repair": ...}`: after each step a security reviewer reviews a stripped copy of the workspace and its findings go to the developer for one repair round ([C5](c5-review-hook/README.md)).
+1. Create `experiments/<id>/` with `condition.json` (`{"id": "<id>", "version": "1"}`, optional `kind` and `description`), an optional `instruction.md` appended to each request, an optional `skills/` directory staged read-only for Codex outside `/workspace`, an optional `reference/` directory staged read-only at `/home/developer/reference`, and an optional before-step prompt file named by `"before_step"` in `condition.json`: before each step an independent agent gets that prompt and the current request alone, and its final message follows the request as a `# Request Risks` section ([C4](c4-threat-model/README.md)); with `"before_step_reads_code": true` it also gets a stripped copy of the previous step's code ([C7](c7-threat-model-code/README.md)), and optional after-step prompt files named by `"after_step": {"review": ..., "repair": ...}`: after each step a security reviewer reviews a stripped copy of the workspace and its findings go to the developer for one repair round ([C5](c5-review-hook/README.md)).
 2. Add a `README.md`: what it is, hypothesis, what the agent receives, status and where results live.
 3. Run it: `principiis batch --all --condition <id>`.
 

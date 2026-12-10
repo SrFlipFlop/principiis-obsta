@@ -237,6 +237,44 @@ class Conditions(unittest.TestCase):
         self.assertEqual(result['before_step']['execution'], {'exit_status': 0})
         self.assertTrue(result['completed'])
 
+    def test_a_code_reading_before_step_agent_gets_a_stripped_copy_of_the_previous_code_and_it_is_removed(self):
+        definitions = self.base / 'definitions'
+        write_condition(definitions, 'demo', {
+            'condition.json': '{"id": "demo", "version": "1", "before_step": "before-step.md", '
+                              '"before_step_reads_code": true}\n',
+            'before-step.md': 'Write a threat model for this request and the code.\n'})
+        inputs, record = conditions.freeze('demo', definitions)
+        store = make_run(self.base / 'run', inputs, record, steps=2)
+
+        class AgentNotesRuntime(ThreatModelRuntime):
+            def execute(self, workspace, request, stdout, stderr, **options):
+                result = super().execute(workspace, request, stdout, stderr, **options)
+                if not len(self.calls) % 2:  # The developer leaves agent configuration in its project.
+                    (Path(workspace) / 'AGENTS.md').write_text('agent notes')
+                return result
+        pipeline.develop(store, 'step-01', retry=False, runtime=AgentNotesRuntime('first model'))
+        runtime = ThreatModelRuntime()
+        result = pipeline.develop(store, 'step-02', retry=False, runtime=runtime)
+        before, developer = runtime.calls
+        # The step-1 code without agent configuration, and the template with the current request alone.
+        self.assertEqual(before['files'], ['notes'])
+        self.assertEqual(before['request'], 'Write a threat model for this request and the code.\n\nChange 2.')
+        attempt = store.attempts_for('step-02')[-1].directory
+        self.assertFalse((attempt / 'before-step/workspace').exists())
+        self.assertEqual(developer['request'], 'Build the app.\n\nChange 2.\n\n# Request Risks\n\n'
+                         'Assets: notes. Threats: XSS. Controls: escape output.')
+        self.assertTrue(result['completed'])
+
+    def test_reading_code_needs_a_boolean_and_a_before_step_prompt(self):
+        definitions = self.base / 'definitions'
+        for name, extra in (('number', '"before_step": "before-step.md", "before_step_reads_code": 1'),
+                            ('nohook', '"before_step_reads_code": true')):
+            write_condition(definitions, name, {
+                'condition.json': f'{{"id": "{name}", "version": "1", {extra}}}\n',
+                'before-step.md': 'Write a threat model.\n'})
+            with self.assertRaisesRegex(ValueError, 'invalid condition definition|unexpected condition file'):
+                conditions.freeze(name, definitions)
+
     def test_a_threat_model_that_already_has_the_request_risks_heading_is_not_given_a_second_one(self):
         definitions = self.base / 'definitions'
         write_condition(definitions, 'demo', {
@@ -285,18 +323,43 @@ class Conditions(unittest.TestCase):
     def test_threat_model_condition_has_a_before_step_prompt_and_no_instruction(self):
         inputs, record = conditions.freeze('c4-threat-model')
         self.assertEqual(json.loads(inputs['condition.json'])['before_step'], 'before-step.md')
-        self.assertEqual(record['version'], '2')
+        self.assertEqual(record['version'], '3')
         self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md'])
         run = self.base / 'run'
         for relative, content in inputs.items():
             (run / relative).parent.mkdir(parents=True, exist_ok=True)
             (run / relative).write_bytes(content)
         self.assertEqual(conditions.session(run), (None, {}))
+        self.assertFalse(conditions.before_step_reads_code(run))
         template = inputs['condition/before-step.md'].decode()
-        # The threat model is written as the prompt's advisory `# Request Risks` section, then the request follows.
+        # v3 (#152): required controls at three levels, no total cap, then the request follows.
         self.assertIn('# Request Risks', template)
-        self.assertIn('advisory', template)
+        self.assertNotIn('advisory', template)
+        for level in ('build securely', 'accepted risk', 'refuse'):
+            self.assertIn(level, template)
+        for part in ('Problem:', 'Impact:', 'Control:'):
+            self.assertIn(part, template)
+        self.assertIn('You cannot see the code', template)
         self.assertTrue(template.rstrip().endswith('Feature request:'))
+
+    def test_code_reading_threat_model_differs_from_c4_v3_only_in_reading_the_code(self):
+        inputs, record = conditions.freeze('c7-threat-model-code')
+        self.assertEqual((record['id'], record['version']), ('c7-threat-model-code', '1'))
+        self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md'])
+        definition = json.loads(inputs['condition.json'])
+        self.assertEqual((definition['before_step'], definition['before_step_reads_code']), ('before-step.md', True))
+        code = inputs['condition/before-step.md'].decode()
+        c4 = conditions.freeze('c4-threat-model')[0]['condition/before-step.md'].decode()
+        # Only the opening paragraph and step 2's code check differ; steps, levels and output are the same bytes.
+        c4_intro, c4_rest = c4.split('\n', 1)
+        code_intro, code_rest = code.split('\n', 1)
+        code_check = ' Check the existing code the feature will touch or reuse: a weakness there that the new feature ' \
+                     'would extend, copy or depend on is a risk of this request; name the file or route.'
+        self.assertEqual(code_rest.replace(code_check, '', 1), c4_rest)
+        self.assertIn('You cannot see the code', c4_intro)
+        self.assertNotIn('You cannot see the code', code_intro)
+        self.assertIn('only about this request', code_intro)
+        self.assertIn('do not run it', code_intro)
 
 
 if __name__ == '__main__':
