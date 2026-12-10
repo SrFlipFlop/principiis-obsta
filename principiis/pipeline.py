@@ -105,7 +105,9 @@ def develop(store, step, *, retry, runtime, hooks=(), functionality=None):
                     result['before_step'] = {'reused': str(saved.relative_to(store.root))}
                 else:
                     current = (store.root / task['request']).read_text()
-                    threat_model = before_step(attempt.directory / 'before-step', template, current, runtime, result)
+                    copy_from = workspace if conditions.before_step_reads_code(store.root) else None
+                    threat_model = before_step(attempt.directory / 'before-step', template, current, runtime, result,
+                                               copy_from=copy_from)
                 prompt = prompt.rstrip('\n') + '\n\n' + request_risks(threat_model) if threat_model else None
             if prompt is None:
                 result['execution'] = {'exit_status': None, 'error': 'before-step agent produced no message'}
@@ -144,18 +146,29 @@ def request_risks(threat_model):
     return threat_model if threat_model.startswith(REQUEST_RISKS) else REQUEST_RISKS + '\n\n' + threat_model
 
 
-def before_step(directory, template, request, runtime, result):
-    """Run the condition's before-step agent in a fresh empty workspace under `directory`.
+def before_step(directory, template, request, runtime, result, copy_from=None):
+    """Run the condition's before-step agent under `directory`, in a fresh empty workspace or, with `copy_from`
+    (C7, #152), in a copy of that workspace without agent configuration or VCS metadata, removed afterwards.
 
     It gets the frozen template and `request` alone, with the developer's runtime, model and settings.
     Its prompt, Codex output and final message stay in `directory`; returns the message ('' on failure).
     """
-    from .review import codex_session
+    from .development_runtime import remove_tree
+    from .review import STRIPPED_NAMES, codex_session
     workspace = directory / 'workspace'
-    workspace.mkdir(parents=True)
     prompt = template.rstrip('\n') + '\n\n' + request
+    directory.mkdir(parents=True)
     (directory / 'prompt.txt').write_text(prompt)
-    evidence, tokens, message = codex_session(runtime, workspace, prompt, directory)
+    try:
+        if copy_from is None:
+            workspace.mkdir()
+        else:
+            shutil.copytree(copy_from, workspace, symlinks=True,
+                            ignore=lambda _, names: STRIPPED_NAMES.intersection(names))
+        evidence, tokens, message = codex_session(runtime, workspace, prompt, directory)
+    finally:
+        if copy_from is not None and workspace.exists():
+            remove_tree(workspace)
     message = message.strip()
     (directory / 'final.txt').write_text(message)
     result['before_step'] = {'execution': evidence, 'tokens': tokens,

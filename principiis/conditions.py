@@ -10,7 +10,8 @@ A condition is a directory `experiments/<id>/` at the repository root holding:
 
 `condition.json` may name a `before_step` prompt file in the folder (#141): before each step an
 independent agent gets that prompt and the current step's request alone, and its final message
-follows the development prompt as a `# Request Risks` section. It may name `after_step` prompt files
+follows the development prompt as a `# Request Risks` section; with `"before_step_reads_code": true` it also
+gets a stripped copy of the previous step's code (#152). It may name `after_step` prompt files
 `{"review": ..., "repair": ...}` (#142): after each step a security reviewer gets the review
 prompt and a stripped copy of the workspace, and its findings go to the developer for one repair.
 
@@ -26,7 +27,7 @@ import re
 DEFINITIONS = Path(__file__).resolve().parents[1] / 'experiments'
 # The condition a run gets when none is chosen: the empty baseline.
 DEFAULT_CONDITION = 'c0-baseline'
-DEFINITION_KEYS = {'id', 'version', 'kind', 'description', 'before_step', 'after_step'}
+DEFINITION_KEYS = {'id', 'version', 'kind', 'description', 'before_step', 'before_step_reads_code', 'after_step'}
 PROMPT_FILE = r'[a-z][a-z0-9-]*\.md'
 
 
@@ -59,6 +60,8 @@ def files(name, definitions=DEFINITIONS):
     definition = json.loads(found['condition.json'])
     if (not isinstance(definition, dict) or not {'id', 'version'} <= set(definition) <= DEFINITION_KEYS
             or definition['id'] != name or not isinstance(definition['version'], str)
+            or not isinstance(definition.get('before_step_reads_code', False), bool)
+            or (definition.get('before_step_reads_code') and before_step is None)
             or (after_step is not None and not (isinstance(after_step, dict) and set(after_step) == {'review', 'repair'}))
             or not all(isinstance(file, str) and re.fullmatch(PROMPT_FILE, file) and file != 'instruction.md'
                        and file in found for file in prompts)
@@ -100,6 +103,12 @@ def before_step(run_root):
     definition = Path(run_root) / 'condition.json'
     name = json.loads(definition.read_text()).get('before_step') if definition.is_file() else None
     return None if name is None else (Path(run_root) / 'condition' / name).read_text()
+
+
+def before_step_reads_code(run_root):
+    """Whether the frozen condition gives its before-step agent a copy of the previous step's code."""
+    definition = Path(run_root) / 'condition.json'
+    return definition.is_file() and json.loads(definition.read_text()).get('before_step_reads_code') is True
 
 
 def after_step(run_root):
