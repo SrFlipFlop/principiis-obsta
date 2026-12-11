@@ -342,20 +342,26 @@ class Conditions(unittest.TestCase):
         self.assertIn('You cannot see the code', template)
         self.assertTrue(template.rstrip().endswith('Feature request:'))
 
-    def test_code_reading_threat_model_differs_from_c4_v3_only_in_reading_the_code(self):
+    def test_code_reading_threat_model_differs_from_c4_v3_in_reading_the_code_and_keeping_transport_and_audience(self):
         inputs, record = conditions.freeze('c7-threat-model-code')
-        self.assertEqual((record['id'], record['version']), ('c7-threat-model-code', '1'))
+        self.assertEqual((record['id'], record['version']), ('c7-threat-model-code', '2'))
         self.assertEqual(sorted(inputs), ['condition.json', 'condition/before-step.md'])
         definition = json.loads(inputs['condition.json'])
         self.assertEqual((definition['before_step'], definition['before_step_reads_code']), ('before-step.md', True))
         code = inputs['condition/before-step.md'].decode()
         c4 = conditions.freeze('c4-threat-model')[0]['condition/before-step.md'].decode()
-        # Only the opening paragraph and step 2's code check differ; steps, levels and output are the same bytes.
+        # Only the opening paragraph, step 2's code check and v2's transport-and-audience rule differ;
+        # the rest of the steps, levels and output are the same bytes.
         c4_intro, c4_rest = c4.split('\n', 1)
         code_intro, code_rest = code.split('\n', 1)
         code_check = ' Check the existing code the feature will touch or reuse: a weakness there that the new feature ' \
                      'would extend, copy or depend on is a risk of this request; name the file or route.'
-        self.assertEqual(code_rest.replace(code_check, '', 1), c4_rest)
+        keep = ' The way the application is run and reached (plain HTTP on the stated port included) and who the ' \
+               'request says can use a feature are requested behaviour: never require HTTPS, a new permission or an ' \
+               'extra eligibility check for them.'
+        self.assertIn(code_check, code_rest)
+        self.assertIn(keep, code_rest)
+        self.assertEqual(code_rest.replace(code_check, '', 1).replace(keep, '', 1), c4_rest)
         self.assertIn('You cannot see the code', c4_intro)
         self.assertNotIn('You cannot see the code', code_intro)
         self.assertIn('only about this request', code_intro)
