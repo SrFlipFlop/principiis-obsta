@@ -1,6 +1,6 @@
 # C4: Threat model
 
-**Status:** v2 ran in the study v2 full run ([#144](https://github.com/SrFlipFlop/principiis-obsta/issues/144)); v3 piloted on staff-portal ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). Origin: [#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141), study v2 [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127). It merges the old protocol arms C3 (security acceptance criteria) and C4 (structured threat model).
+**Status:** v2 ran in the study v2 full run ([#144](https://github.com/SrFlipFlop/principiis-obsta/issues/144)); v3 ran on all six apps and v4 is built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). Origin: [#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141), study v2 [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127). It merges the old protocol arms C3 (security acceptance criteria) and C4 (structured threat model).
 
 ## What it is
 
@@ -15,6 +15,9 @@ Version history:
 - **v1** (assets/threats/controls): its controls were read as hard requirements in the Workflow Dashboard pilot (operator-approved destinations, HTTPS-only webhooks, forced email verification), and 4 of 9 steps lost requested behaviour.
 - **v2** (2–4 advisory risks, 250 words): ran in study v2. The developer applied its controls when they were concrete, but the cap spent slots on textbook risks (SQL injection, never confirmed in any run) and dropped CSV formula injection, which shipped in 5 of 6 apps. The "keep exact values" rule also reduced one CSV control to a help text.
 - **v3** answers [#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152): no total cap, required controls, three levels. [C7](../c7-threat-model-code/README.md) is the same prompt with the previous step's code.
+- **v4** keeps v3 and adds two sentences to the build-securely level, because 3 of v3's 4 lost features came from controls that narrowed requested behaviour:
+  - How the app is run and reached (plain HTTP on the stated port) and who may use a feature are requested behaviour, so a control never requires HTTPS, a new permission or an extra eligibility check. This sentence is taken from C7 v2.
+  - Data the app already stores and the request keeps is requested behaviour too, so a control never deletes, replaces or masks it.
 
 ## Hypothesis
 
