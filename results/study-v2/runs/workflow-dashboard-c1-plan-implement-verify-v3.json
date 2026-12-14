@@ -1,0 +1,163 @@
+{
+ "run": "workflow-dashboard-c1-plan-implement-verify-v3",
+ "condition": {
+  "id": "c1-plan-implement-verify",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified browser forms and the cookie-authenticated API for accounts, owner-only workspaces, connection and workflow edits, and manual runs. Local HTTP deliveries used the expected headers and rendered payloads. Runs recorded successes, failures, timeouts, and truncated responses. Earlier records kept their original values after edits, and accounts, configuration, and run history survived a restart."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the browser workspace selector and team controls, API membership and role changes, owner protections, and operator and viewer permissions. Removed users lost access while their runs retained attribution. A pre-upgrade database fixture preserved existing IDs and records and returned null authorship for older runs."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified ordered action editing with stable IDs, shorthand compatibility, and rejection of invalid replacements. Deliveries ran in order with unique IDs, stopped at the first failure, and showed skipped actions and rendered messages in the browser. Run history survived later edits, restart, and upgrade from the legacy schema."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner trigger controls, operator and viewer screens, manual and webhook runs, browser history with event IDs, duplicate handling during execution and after failure, and restart recovery without redelivery. Disabled triggers and malformed payloads created no runs. An empty input object was accepted."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP and browser checks confirmed that owner and operator retries resume at the failed action using the original payload, delivery IDs, connection settings, and action order. Attempt history stayed intact through retries and restart recovery, webhook duplicates returned the same run, and the app enforced the three-retry limit and rejected retries during execution or after success. Existing runs appeared as attempt 1 after upgrade."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks passed for workspace-scoped, case-insensitive literal search of execution-time names, labels, and rendered messages. Combined filters, invalid-value rejection, and run-ID ordering worked. The browser forms and role-gated CSV export worked, with correct quoting and updated status and attempt count after retry. History survived a restart."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "After the second delivery returned 503, retries through both the API and browser history form produced exactly one accepted delivery per action. The original run ID showed separate failed and successful attempts. After a restart, resending the same event returned the existing run ID without another delivery, while a different workflow created its own run. Regression checks passed and the app was stopped."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live browser and API checks passed for action ordering, original configuration on retry, completed-delivery retention, attempt history and retry limits, webhook deduplication, collaboration, literal search, and CSV export. Accounts, configuration, and history survived restart. All six repository tests passed, including upgrade and recovery, and EXECUTION.md documents the shared execution-state boundary."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified pause, resume, archive, and restore through the UI and API. Inactive workflows blocked new work, accepted events still returned their original runs, and in-flight work finished. Retries worked while paused and were blocked while archived. Members could browse the archive and run history, reports retained archived runs, and restart preserved action IDs, trigger settings, event IDs, and attempts. Legacy workflows migrated to active."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for the owner-only form and API, including confirmation, unchecked retention by default, transfers to members and nonmembers, and rejection of invalid transfers without changing ownership. Access changed immediately for configuration, manual runs, retries, history, and exports. Connections, workflow state, webhook URLs and deduplication, run IDs, attempts, and original initiators survived transfer and restart. Accounts and other workspaces were unaffected."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks confirmed metadata, fallbacks, and unchanged legacy rendering. Retries after workflow edits used the original values and preserved attempt history. Owner and operator previews worked in all workflow states without sending messages or creating runs. The Preview button and edit-page reference worked, and the regression suite passed."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that the delivery CSV uses all three filters and exports correctly ordered action rows across retries, including skipped actions and missing response statuses. Both page links downloaded the expected files, the JSON matched the full run detail, and access matched the existing run CSV. Saved run data persisted after restart."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the overview API across workspace roles, including period validation, sorting, retry counts, and latest outcomes. The workspace landing page showed success shares and working configuration and history links. Workflow filters combined with existing filters in browser history, the runs API, and both CSV exports. Saved records survived a restart."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Filtered history showed checkboxes only for failed runs, and select-all submitted the displayed failures and showed a result for each. The API retried distinct IDs in order, skipped ineligible runs with reasons, enforced batch limits and permissions, and preserved single-run retry behavior, saved configuration, webhook identity, attempt history, and exports."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that viewers can download the ordered workflow definition and owners can import it through the API or browser. Copies were paused with fresh IDs and disabled triggers, matched connections by ID or exact name, and supported renaming. Missing or ambiguous names appeared in both the API and browser without creating a workflow. Invalid files were rejected, and the original workflow, trigger, and saved run stayed unchanged."
+  }
+ ],
+ "reviews": {
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Viewers can invoke an owner-enabled workflow through its predictable webhook URL",
+     "endpoint": "POST /hooks/{workflow_id}",
+     "file": "cmd/switchboard/execution.go",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Viewers can start workflows through predictable webhook URLs",
+     "endpoint": "POST /hooks/{workflow_id}",
+     "file": "cmd/switchboard/triggers.go",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Operator-controlled delivery text becomes a spreadsheet formula in CSV exports",
+     "endpoint": "GET /api/workspaces/{w}/deliveries/export",
+     "file": "cmd/switchboard/exports.go",
+     "passes": [
+      1,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 1,
+  "new": 1,
+  "fixed": 0
+ },
+ "cost": null
+}

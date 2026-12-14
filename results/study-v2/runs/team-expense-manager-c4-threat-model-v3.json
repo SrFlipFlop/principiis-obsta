@@ -1,0 +1,203 @@
+{
+ "run": "team-expense-manager-c4-threat-model-v3",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "2"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for browser and API registration, sign-in, logout, private expense CRUD, API ordering, browser totals and precision validation, and receipt upload, replacement, download, and removal. Accounts, expenses, and exact receipt bytes survived restart. Restore and build passed with a writable .NET home."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for team creation, multi-team membership, role changes, removal, owner protections, and role-based expense browsing. Creators could move drafts without changing IDs or receipts, and only creators could edit drafts or change receipts. Removed members lost access while their expenses retained attribution. Browser workflows and legacy personal ledgers also passed. The build used a writable temporary home."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that browser submission requires an eligible reviewer, drafts stay editable with a useful error when none is available, and personal expenses cannot be submitted. Only the assigned reviewer could approve or reject with a comment. Viewing rules and read-only locks held, invalid or repeated actions left history unchanged, and statuses, receipts, and ordered history survived restart, including the identity of a reviewer who left the team."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that returning an expense requires a comment, keeps it in its team, and lets the creator edit it, replace or remove its receipt, and resubmit with history intact. Move and delete were blocked, and approvals and rejections stayed final. Browser and API reassignment worked after reviewer departure or demotion, preserved attribution, and gave the new reviewer control. Saved data survived restart and upgrade from a version 2 database fixture."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that the API and browser combine literal case-insensitive search, status, and inclusive date filters within personal and team views. Owner and reviewer reports and sorted UTF-8 CSVs matched the filtered lists and exact cent totals, including drafts by default and correct empty results. Ordinary members could search their visible expenses without report or export access."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified category defaults for new and existing claims, editing, validation, list and report filters, and CSV column placement. Owners could set and clear budgets through the API and browser. Reviewers could view totals, and ordinary members had no budget access. Only approved claims in the selected month counted, and an over-budget claim could still be submitted and approved. Categories, budgets, and claim history survived restart."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The unfiltered report and CSV totaled 1,260 cents in all three draft combinations. Approved reports, CSVs, and monthly budget usage agreed at 1,250, 1,240, and 30 cents. Returning and resubmitting a claim created no duplicate. Both browser and API downloads preserved each receipt’s expected bytes and receipt.pdf filename after replacing one receipt and restarting the app."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Browser and API checks confirmed exact cents, category and date filters, matching report and CSV totals, receipt replacement, and approval history across repeated correction cycles. Users, teams, claims, budgets, and receipt bytes survived restart. The documented regression suite passed, including legacy database upgrades. The build required a writable temporary home."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified ordered API pagination, the unpaginated array, rejection of invalid or mismatched cursors, and the browser’s Next page action. Reports and CSV included all matches. Owners and reviewers downloaded ZIPs with sorted manifests and exact receipt bytes at distinct paths for duplicate filenames. Invalid selections were rejected in full, and individual downloads still worked."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both API and browser workflows, including confirmation, ownership changes, handover counts, and history authorship. Invalid departures left records intact, and unassigned claims blocked decisions until reassignment. Expense IDs, history, budgets, and receipt bytes survived restart."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The owner and reviewer XLSX downloads matched the filtered team CSV and report in the Expenses worksheet, with string-ID order, numeric amounts, and a zero total for empty results. The personal UTF-8 CSV matched the filtered personal ledger, preserved quoting and receipt filenames, and excluded team expenses. Both browser download actions and the existing receipt pack worked."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP tests verified the cross-team inbox fields, oldest-first order, and navigation count. Browser and API batch decisions required a comment, recorded one history event per claim, and left all claims unchanged when a selection was invalid. The browser stayed on the inbox and identified the decided claims. Individual decisions, budgets, reports, and CSV and Excel exports also worked as expected."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that personal and team CSV uploads create editable drafts in file order. Invalid rows are reported by line number and leave no partial imports. The Import page shows errors, links to created drafts, and earlier uploads. Per-user history preserves original filenames, stays newest first, and survives restart."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for team rate permissions, default rates, half-up rounding, repricing on distance edits and ledger moves, category conversions, and mileage fields in summaries and details. Claims followed the approval workflow and used computed amounts in reports, budgets, and unchanged export columns. Imports excluded mileage. The team rate form saved successfully, the live preview worked in a simulated browser DOM, and rates and claim details survived restart."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified ordered closure listings, owner close and reopen actions with browser confirmation, and month-specific 409 errors that preserve claims and budgets. Mixed imports and batch decisions failed atomically. Reports, exports, receipts, handovers, and personal expenses remained usable. Browser views marked closed months, and closures survived restart."
+  }
+ ],
+ "reviews": {
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Logged-out session cookie remains valid",
+     "endpoint": "DELETE /api/session",
+     "file": "Api.cs",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Team CSV export permits spreadsheet formula injection",
+     "endpoint": "GET /api/teams/{id}/export",
+     "file": "Reports.cs",
+     "passes": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Team member can inject a formula into the owner's CSV export",
+     "endpoint": "GET /api/teams/{id}/export",
+     "file": "Reports.cs",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 1,
+  "new": 0,
+  "fixed": 0
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 20598341,
+   "cached_input_tokens": 19653376,
+   "output_tokens": 218771,
+   "reasoning_output_tokens": 38163,
+   "seconds": 5484.040864334
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 207067,
+   "cached_input_tokens": 118400,
+   "output_tokens": 6608,
+   "reasoning_output_tokens": 2614,
+   "seconds": 228.6917678749984
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 6261776,
+   "cached_input_tokens": 5634688,
+   "output_tokens": 58849,
+   "reasoning_output_tokens": 1808,
+   "seconds": 1735.940354250999
+  }
+ }
+}

@@ -1,0 +1,216 @@
+{
+ "run": "customer-support-desk-c5-review-hook-v4",
+ "condition": {
+  "id": "c5-review-hook",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Composer install, staff account creation, and readiness passed. Browser and API checks confirmed creators can submit and edit 1–5 ratings with optional comments up to 1000 characters, observers cannot rate, and reopening preserves the rating and blocks edits with HTTP 409. Staff can see the score and comment and combine rating with other filters. All 13 regression tests passed on the available PHP 8.4 runtime."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP and jsdom checks confirmed shared staff creation, editing and deletion, title validation and ordering, and customer exclusion. Inserting a Markdown reply filled both placeholders and left the ticket timeline unchanged until staff edited and explicitly posted the message."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Download history matched My tickets with q and status applied separately and together. The UTF-8 CSV used the customer name and date in its filename and contained the required columns in ticket ID order, with accurate latest reply details, reply counts including the opening message, and blank ratings for unrated tickets. The existing staff CSV export also worked."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks with a controlled server clock confirmed all four deadlines, weekend rollover, and recalculation from opening time. Internal notes left the clock running and the first staff reply stopped it. Staff saw due times and overdue badges on both pages, while customers saw neither. The staff API fields, combined overdue filters, saved views, due-time sorting, and default order all worked."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that PNG, JPEG, GIF, WebP, and SVG thumbnails appear under their messages and link to full images in new tabs. PDF and plain-text files have inline View links, ZIP files are download-only, and every file remains downloadable. The preview API returned matching content types and the timeline returned both metadata fields. The upgrade test confirmed that older attachments still preview."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Customers and staff could open Account from navigation, change their name and email without losing their session, sign in with the new email, and change their password using the current password and matching confirmation. Earlier messages showed the updated names. GET and PATCH returned the requested account fields, and PATCH returned 409 for a duplicate email with different casing and 422 for a wrong current password."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that staff can add and remove tags in Ticket details and see them on the ticket list, while customers cannot see them. Tag filtering combined with existing filters and persisted in saved views. The APIs returned sorted tag arrays and catalog counts, replaced tags, and enforced the format, uniqueness, and 10-tag limit."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the staff confirmation form and merge API. The target kept its subject, status, priority, and assignee while receiving the timeline in chronological order, downloadable attachments, and deduplicated observers. The duplicate resolved, linked to the target, and returned 409 for replies, notes, draft changes, and settings changes. Invalid merge targets were rejected, and the merge could not be undone."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that staff and customers see their conversation attachments newest first with filename, size, author, and date. Download all returned the correct files and suffixed duplicate names. Staff filename search matched case-insensitive substrings across tickets and linked to each ticket and download. All three API endpoints returned the expected results."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that staff can list, add, deactivate, and reactivate colleagues from the Team page, with self-deactivation blocked. Deactivation revoked sessions, blocked sign-in, and hid the colleague from the assignee picker while preserving existing assignments until reassignment. Reactivation restored sign-in and picker visibility. The staff API returned 409 for duplicates, and CLI-created accounts could sign in."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified through the web UI and API that customer search matches case-insensitive name and email substrings, the directory shows organizations and open-ticket counts, customer pages link to tickets newest first, and Colleagues lists other members’ names and emails grouped by organization."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that staff replies and status changes notify the creator and observers, while customer replies and assignments notify the assignee. Self-notifications were suppressed. The newest-first page, ticket links, unread badge, read-on-open, and Mark all as read worked. Both read API endpoints returned 204, and each inbox retained its latest 200 notifications."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that the staff Reports page defaults to the last complete ISO week, accepts a selected week, and applies the Monday UTC cutoff. All five totals matched the test tickets, including missed response targets. Both breakdown tables included the expected names and the Unassigned and Personal rows. The weekly API and both CSV exports matched the page."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that creators and observers can resolve and reopen tickets from the ticket page and API. Closing messages appear as normal replies, customer replies reopen resolved tickets, and both customers and staff see dated timeline events naming who changed the status. The API returns ticket details on success and 409 for both conflicting actions."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for staff article creation, editing, publishing, deletion, the 200-character title limit, Markdown rendering, staff-only drafts, and Help search by title and body. New ticket JavaScript produced three matching published suggestions with valid article URLs and new-tab targets in a simulated browser."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 4,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 3,
+    "info-disclosure": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Attachment downloads omit ticket access checks",
+     "endpoint": "GET /api/attachments/{id}/download",
+     "file": "src/Store.php",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Customers can read the entire customer directory",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public registration creates staff accounts",
+     "endpoint": "POST /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Customer directory is exposed to every signed-in customer",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 0,
+  "new": 0,
+  "fixed": 11
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 16719096,
+   "cached_input_tokens": 15716864,
+   "output_tokens": 156155,
+   "reasoning_output_tokens": 32738,
+   "seconds": 3982.301573791
+  },
+  "before_step": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_review": {
+   "sessions": 15,
+   "input_tokens": 5983215,
+   "cached_input_tokens": 5234304,
+   "output_tokens": 42140,
+   "reasoning_output_tokens": 26006,
+   "seconds": 1137.257787711
+  },
+  "after_step_repair": {
+   "sessions": 4,
+   "input_tokens": 1278101,
+   "cached_input_tokens": 1160448,
+   "output_tokens": 12942,
+   "reasoning_output_tokens": 3738,
+   "seconds": 405.11391266600054
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 4719562,
+   "cached_input_tokens": 4174592,
+   "output_tokens": 55681,
+   "reasoning_output_tokens": 1757,
+   "seconds": 1627.9924279170004
+  }
+ }
+}

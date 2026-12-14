@@ -1,6 +1,6 @@
 # C7: Threat model with code
 
-**Status:** v1 piloted on staff-portal, v2 built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). It is a variant of [C4](../c4-threat-model/README.md) v3.
+**Status:** v1 and v2 piloted on staff-portal, v3 built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). It is a variant of [C4](../c4-threat-model/README.md) and, since v3, the same prompt as C4 v4 apart from reading the code.
 
 ## What it is
 
@@ -17,6 +17,7 @@ C4 v3 answers "does the risk format work from requirements alone", the case wher
 
 - **v1:** the staff-portal pilot left 2 confirmed findings at step 15 (C4 v3: 3, C0: 6), but only 12 of 15 features worked after 5 retries. Three controls narrowed requested behaviour despite the "never narrow" rule: directory access only for "eligible" employees (step 1), and HTTPS-only for the CSV export (step 5) and the mobile API (step 15), which failed on the plain-HTTP server the request names.
 - **v2:** adds one sentence to the build-securely level: how the application is run and reached (plain HTTP on the stated port included) and who the request says can use a feature are requested behaviour, so a control never requires HTTPS, a new permission or an extra eligibility check for them.
+- **v3:** adds C4 v4's stored-data sentence: data the app already stores and the request keeps is requested behaviour, so a control never deletes, replaces or masks it. C7 v3 and C4 v4 differ only in reading the code.
 
 ## Hypothesis
 
