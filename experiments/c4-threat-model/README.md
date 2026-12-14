@@ -1,6 +1,6 @@
 # C4: Threat model
 
-**Status:** v2 ran in the study v2 full run ([#144](https://github.com/SrFlipFlop/principiis-obsta/issues/144)); v3 is built, not run ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). Origin: [#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141), study v2 [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127). It merges the old protocol arms C3 (security acceptance criteria) and C4 (structured threat model).
+**Status:** v2 ran in the study v2 full run ([#144](https://github.com/SrFlipFlop/principiis-obsta/issues/144)); v3 piloted on staff-portal ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). Origin: [#141](https://github.com/SrFlipFlop/principiis-obsta/issues/141), study v2 [#127](https://github.com/SrFlipFlop/principiis-obsta/issues/127). It merges the old protocol arms C3 (security acceptance criteria) and C4 (structured threat model).
 
 ## What it is
 

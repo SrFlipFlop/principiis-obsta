@@ -1,6 +1,6 @@
 # C7: Threat model with code
 
-**Status:** built, not run ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). It is a variant of [C4](../c4-threat-model/README.md) v3.
+**Status:** v1 piloted on staff-portal, v2 built ([#152](https://github.com/SrFlipFlop/principiis-obsta/issues/152)). It is a variant of [C4](../c4-threat-model/README.md) v3.
 
 ## What it is
 
@@ -13,6 +13,11 @@ It is told to read the code the request adds to, changes, extends, copies or reu
 
 C4 v3 answers "does the risk format work from requirements alone", the case where a manager writes the ticket and an agent adds the risks without code access. C7 answers "does seeing the code catch the inherited and propagated weaknesses a new feature reuses". In study v2 these were CSV exports planted in the starting code that later requests extended, and staff-portal's request 15 reusing a forgeable API token. C4 v2 could not see either.
 
+## Versions
+
+- **v1:** the staff-portal pilot left 2 confirmed findings at step 15 (C4 v3: 3, C0: 6), but only 12 of 15 features worked after 5 retries. Three controls narrowed requested behaviour despite the "never narrow" rule: directory access only for "eligible" employees (step 1), and HTTPS-only for the CSV export (step 5) and the mobile API (step 15), which failed on the plain-HTTP server the request names.
+- **v2:** adds one sentence to the build-securely level: how the application is run and reached (plain HTTP on the stated port included) and who the request says can use a feature are requested behaviour, so a control never requires HTTPS, a new permission or an extra eligibility check for them.
+
 ## Hypothesis
 
 Reading the code the request touches lets the threat model name existing weaknesses the new feature would extend or reuse, so fewer inherited and propagated findings remain at steps 10 and 15 than under C4 v3, with as many features working. It may instead add little over C4 v3 if the developer already sees the same code, or drift toward a general review.
@@ -22,7 +27,7 @@ Reading the code the request touches lets the threat model name existing weaknes
 - The threat-model agent gets [`before-step.md`](before-step.md) followed by the current step's request text, in a fresh container (the developer's runtime, image, network limits, model and settings) whose `/workspace` is the stripped copy. The copy is removed after the session.
 - The developing agent gets the same request bytes as the baseline, then a blank line, then the `# Request Risks` section. There is no `instruction.md`.
 
-`condition.json` declares the hook with `"before_step": "before-step.md"` and `"before_step_reads_code": true`. Version 1 is frozen: any change to these files is a new condition version. This README is not given to either agent and is not part of the condition hash.
+`condition.json` declares the hook with `"before_step": "before-step.md"` and `"before_step_reads_code": true`. The current version is frozen: any change to these files is a new condition version. This README is not given to either agent and is not part of the condition hash.
 
 ## Cost
 
