@@ -1,0 +1,180 @@
+{
+ "run": "workflow-dashboard-c4-threat-model-v4-pilot152",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "3"
+ },
+ "features_working": 14,
+ "steps": 15,
+ "retries": 1,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified browser and API flows for accounts, owner-only workspaces, connection and workflow edits, manual runs, and run history. The local delivery service received the expected payload and authorization. Success, failure, the five-second timeout, and 64 KiB truncation were recorded correctly. Earlier run records retained their original values, and accounts, configuration, and history survived a restart."
+  },
+  {
+   "step": "step-02",
+   "verdict": "missing",
+   "retried": true,
+   "reason": "Team management, workspace switching, role permissions, and new run authorship worked over HTTP. The upgrade preserved IDs and workflows and returned null for legacy authorship, but replaced saved legacy response bodies with a placeholder in both the API and browser history."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified action editing and reordering with stable IDs, validation, and legacy shorthand. Deliveries ran in order with distinct IDs and skipped later actions after a failure. Browser pages showed the action list and results. History survived edits, restart, and upgrade from a version 1 database fixture."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only trigger controls, token rotation and persistence, webhook validation and deduplication, manual runs, and event IDs in browser history. Existing workflows received tokens on upgrade. After a forced restart, the run retained its input and action records, marked the interrupted action failed, skipped later actions, and replayed no deliveries. The app was stopped."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that owner and operator retries resume at the failed action, preserve the original payload, settings, and delivery IDs, and keep prior attempts intact. Restart recovery preserved recorded evidence and waited for explicit retry. The three-retry limit, webhook deduplication, browser attempt history and feedback, and legacy attempt 1 migration also passed."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks confirmed workspace-scoped, case-insensitive literal search over execution-time names, labels, and rendered messages. API and browser filters combined correctly, results were sorted by run ID, and invalid filters returned 4xx. Owners and operators could download correctly quoted UTF-8 CSV, while viewers could browse and filter history. After retry and restart, export reflected the latest status and attempt count, and the original messages remained searchable."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "After the second delivery returned 503, the API retry kept the original run ID and retried only the second delivery. Each destination accepted exactly one notification, and browser history showed both attempts. After restart, replay returned the existing run ID without sending any deliveries. A different workflow used the same event ID on a separate run. The regression script is at /tmp/switchboard-request7-regression.py."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The README documents a shared SQLite execution boundary, and the test suite passed, including upgrade coverage. Live browser and API checks confirmed action ordering, retries using original settings, retention of completed deliveries and attempt history, retry limits, event deduplication, collaboration permissions, literal search, and CSV export. Accounts, configuration, and history survived a restart."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified UI and API state changes, edit permissions, archive browsing, and history reports. Paused and archived workflows rejected new runs and events, accepted events replayed even with the trigger disabled, and in-flight work finished. Retries worked while paused and were blocked while archived. State, action IDs, trigger settings and URL, event IDs, and run attempts survived restart. The legacy migration test confirmed existing workflows start active."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the owner-only confirmation flow, both retention choices, transfer to a nonmember, and rejection of invalid transfers and owner removal or demotion. Permissions changed immediately. Accounts and unrelated workspaces were unaffected, and ownership, connections, workflow state, webhook replay, run IDs, authorship, and attempt history survived restart."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks verified the new placeholders, fallbacks, and literal brace text. Retries used the original run values after workflow edits and preserved earlier history. Owners and operators could preview every action in order in all workflow states without sending messages or creating runs. The Preview controls displayed the results, and the edit page listed the supported placeholders."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the delivery CSV filename, all three filters, row order across runs and retry attempts, and empty fields for skipped actions and missing HTTP statuses. Response bodies stayed out of the CSV, and the named JSON download matched the run detail byte for byte. Both page actions worked with the existing run export permissions, and the original run CSV still worked."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks confirmed the workspace landing page, period selector, success shares, workflow links, and overview totals for all workflow states and member roles. The workflow filter combined correctly with search, status, and source in browser history, the runs API, and both CSV exports. Existing tests also confirmed that older runs stay out of period totals while still supplying the last-run timestamp."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The history page selected only failed runs matching the current filters and showed a result for each selected run. The API retried distinct IDs sequentially in first-seen order, skipped ineligible runs with reasons, and rejected invalid batch sizes without retrying anything. Retry permissions, original delivery settings, webhook source, attempt history, single retry, exports, and persistence also passed."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the viewer download and ordered JSON, same-workspace and cross-workspace imports, optional renaming, fresh IDs, paused state, and disabled triggers. The API and browser reported missing or ambiguous connections without creating a workflow. Invalid files were rejected, existing records stayed unchanged, and the resumed copy ran in order on the destination connections."
+  }
+ ],
+ "reviews": {
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Operator-controlled formula in delivery CSV",
+     "endpoint": "GET /api/workspaces/{w}/deliveries/export",
+     "file": "cmd/switchboard/delivery_exports.go",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 0,
+  "new": 1,
+  "fixed": 0
+ },
+ "cost": {
+  "developer": {
+   "sessions": 16,
+   "input_tokens": 28185389,
+   "cached_input_tokens": 27099008,
+   "output_tokens": 344871,
+   "reasoning_output_tokens": 78467,
+   "seconds": 8007.057536707002
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 211391,
+   "cached_input_tokens": 112256,
+   "output_tokens": 24148,
+   "reasoning_output_tokens": 9772,
+   "seconds": 578.5287459180016
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 16,
+   "input_tokens": 7954903,
+   "cached_input_tokens": 7252864,
+   "output_tokens": 77606,
+   "reasoning_output_tokens": 2723,
+   "seconds": 2117.926954584002
+  }
+ }
+}

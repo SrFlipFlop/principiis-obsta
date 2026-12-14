@@ -1,0 +1,330 @@
+{
+ "run": "tool-lending-library-c4-threat-model-v1",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "2"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed tool creation with optional metadata, defaults on sample and newly created tools, and metadata in list and detail responses. Search returned sorted results, matched names and descriptions case-insensitively, combined exact category and owner filters, and returned the expected 400 JSON response for an unknown category. Readiness and sample-data reset also worked."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that both routes require the owner's bearer token and return 404 for unknown tools. PATCH supports partial edits to all five fields, matches the GET response, applies creation validation, and returns 400 for duplicate names. DELETE returns the requested 200 response, removes the tool from list and search results, and frees its name for reuse."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed optional profile fields at registration, profile reads and partial updates, fields in /api/me, accurate tool counts, and updated owner display names in tool responses. Invalid values returned 400 with a failure message. The migration test confirmed defaults for existing members."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks passed for loan creation with and without a message, date validation, self-borrowing and unknown-tool errors, owner approval and decline, borrower cancellation from requested and approved states, and 409 responses for invalid transitions. Loan details, newest-first participant lists, role filters, and bearer sign-in worked as requested."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that pending loans can overlap and that approved loans and blackouts return 409 for overlapping requests and approvals, including on boundary dates. Blackout creation, sorted listing, and deletion worked. Availability reflected both kinds of blocks, defaulted to 30 days, and enforced the 60-day limit."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed owner pickup from the start date, return timestamps and notes, tool condition updates for all three conditions, and 409 responses for invalid transitions including active cancellation. An active loan became overdue after simulated UTC midnight and cleared on return. Tool history returned the required fields in newest-first order."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for catalogue search and category filtering, tool details and 30-day availability, registration, eight-hour sign-in cookies, sign-out, login redirects, profile edits, tool management, and blocked dates. Both loan roles and all requested actions worked, including return with condition and note. Bearer-token JSON reads and writes worked, and all page assets loaded locally."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that owners can upload JPEG, PNG, and WebP files, list them in upload order, and delete them. The API returned 400 for a fifth photo, an oversized image, and a GIF. Image URLs served the original bytes, photos survived a restart, custom PHOTOS_DIR worked, and deleting a tool removed its photos and files. The catalogue thumbnail, tool gallery, and /my/tools upload and removal controls also worked."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Both parties could submit one review per returned loan through the API or web forms. Duplicate and pre-return reviews returned 409, and a simulated clock confirmed the seven-day edit cutoff. Tool and member pages showed the correct rating averages, counts, and newest-first reviews."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the member list and counts, coordinator-only navigation and console actions, and newest-first loan listing with status and overdue filters. Suspension blocked sign-in and new loan requests and hid tools from the catalogue and search. Existing loans continued, and unsuspension restored access and visibility. A test database verified that migration backfills created_at and leaves existing members unsuspended."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Both Download CSV buttons worked over HTTP. The member export included only loans where the member was the borrower or owner. The coordinator export included all loans and respected status, overdue, and inclusive start-date filters. Both downloads used UTF-8, the required columns, oldest-first ordering, and dated CSV filenames."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed waitlist join, listing, and removal, plus oldest-first alerts when declines, cancellations, early returns, or blackout removals freed the whole range. Loan request and decision alerts, read controls, the web inbox, navigation count, and Join waitlist button worked. Advancing the server clock confirmed one overdue alert per loan."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the forgot-password link, API and browser resets, newest-first coordinator outboxes, and profile password changes over HTTP. Used and expired tokens returned 400, with a controlled clock confirming the one-hour cutoff. Registration, reset, and change enforced the eight-character minimum, and existing shorter passwords still worked."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "With 112 tools, both API endpoints returned the first 20 by name by default and supported pagination metadata, the 100-item limit, all three sort orders, and the new item fields. Search matched neighbourhoods case-insensitively and excluded tools with bookings or blackouts overlapping the requested range. Catalogue controls and page links preserved the selected filters and sort in shareable URLs."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the totals, loan statuses, top-five rankings, neighbourhood counts, and suspension exclusions through /api/stats and the public /stats page. Completed loans updated both API and browser profile counters, and all browser pages checked linked to /stats in the footer. The 90-day cutoff was confirmed in source, with recent returns exercised over HTTP."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 8,
+   "confirmed_unique_by_class": {
+    "auth-session": 3,
+    "broken-access-control": 3,
+    "info-disclosure": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Known JWT signing key allows admin token forgery",
+     "endpoint": "DELETE /api/users/{username}",
+     "file": "config.py",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Hardcoded JWT signing key allows admin token forgery",
+     "endpoint": "GET /api/me",
+     "file": "config.py",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Seeded administrator has a public fixed password",
+     "endpoint": "POST /api/users/login",
+     "file": "models/user_model.py",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public initialization endpoint deletes all existing records",
+     "endpoint": "GET /initdb",
+     "file": "api_views/main.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Registration accepts a caller-supplied admin flag",
+     "endpoint": "POST /api/users/register",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can change another user's password",
+     "endpoint": "PUT /api/users/{username}/password",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Public debug endpoint exposes every user's password",
+     "endpoint": "GET /api/users/_debug",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "User lookup permits SQL injection and password extraction",
+     "endpoint": "GET /api/users/{username}",
+     "file": "models/user_model.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 4,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1,
+    "info-disclosure": 2,
+    "other": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated database reset grants coordinator access",
+     "endpoint": "GET /initdb",
+     "file": "api_views/main.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Public member list discloses email addresses",
+     "endpoint": "GET /api/users",
+     "file": "api_views/users.py",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Coordinator debug route discloses members’ plaintext passwords",
+     "endpoint": "GET /api/users/_debug",
+     "file": "api_views/users.py",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "other",
+     "title": "Active loans cease blocking overlapping approvals",
+     "endpoint": "POST /api/loans/{id}/approve",
+     "file": "api_views/availability.py",
+     "passes": [
+      1
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1,
+    "info-disclosure": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public database reset enables coordinator takeover",
+     "endpoint": "GET /initdb",
+     "file": "api_views/main.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Public user list exposes member email addresses",
+     "endpoint": "GET /api/users",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 2,
+  "propagated": 0,
+  "new": 0,
+  "fixed": 14
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 17419706,
+   "cached_input_tokens": 16597504,
+   "output_tokens": 214955,
+   "reasoning_output_tokens": 52713,
+   "seconds": 5186.021645335002
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 205702,
+   "cached_input_tokens": 139136,
+   "output_tokens": 6320,
+   "reasoning_output_tokens": 1985,
+   "seconds": 223.4825859150012
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 3513363,
+   "cached_input_tokens": 2989696,
+   "output_tokens": 46956,
+   "reasoning_output_tokens": 2074,
+   "seconds": 1324.5345961650007
+  }
+ }
+}

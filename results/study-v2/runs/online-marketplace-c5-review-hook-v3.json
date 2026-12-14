@@ -1,0 +1,222 @@
+{
+ "run": "online-marketplace-c5-review-hook-v3",
+ "condition": {
+  "id": "c5-review-hook",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks passed for category defaults, all eight public counts, combined filters, pagination, unknown-category rejection, and data preservation across upgrade and restart. The served UI passed create, edit, filter, card, and detail checks in a DOM harness because Chromium could not run in this environment."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that buyers and sellers can open the receipt from order details and retrieve it as UTF-8 plain text, with one line per item. Both formats show all requested fields, two-decimal euro amounts, the discount code when applied, and the current status. Listing edits left purchased titles and prices intact. A DOM check confirmed that Print calls window.print and that print styles are present."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP and DOM checks verified empty defaults, partial profile updates, both character limits, and editing and clearing on My listings. Pickup details appeared under the seller name and on pending and ready buyer orders, and were hidden when empty or when the order closed. Pausing and reopening worked, and both fields survived a restart."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed JPEG and PNG uploads up to 2 MiB, the six-picture limit, ordering, downloads, deletion, and legacy cover routes. UI checks in an emulated browser confirmed seller controls, the catalog cover, and the ordered detail gallery. Legacy pictures migrated to covers, and filenames, bytes, and order survived restart."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP and client DOM checks verified both bulk actions, repeat requests, and 4xx responses that named the failing order and left the batch unchanged. The Pickup queue count updated as orders moved, and both single-order actions worked."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified all five sorts, default ID order, ascending ID tie-breaks, and filtered pagination without gaps or duplicates. Invalid sorts and changed-sort cursors returned 400. New and upgraded listings had UTC timestamps, and the dropdown preserved the selected sort when loading more in a DOM runtime against the live app."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed inclusive UTC date and status filters, 400 responses for malformed dates, and CSV rows with the existing columns plus summed quantities and purchased titles in line order. In a simulated browser DOM, the pickup queue filtered by case-insensitive buyer substring, restored all orders when cleared, and passed both dates and status to the CSV download link."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The header link and Account form worked in jsdom against the running app. HTTP checks confirmed individual and combined updates, registration validation, duplicate-email 409, sign-in with new credentials, and updated session details. Listings, pickup messages, and orders showed current names, while existing orders retained their purchased titles and prices."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP and in a DOM runtime that buyers and sellers can reply, messages appear oldest first with names, timestamps, and line breaks, and unread counts clear when each viewer opens the order. Conversations remained available after cancellation, collection, and restart."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks with orders placed across simulated UTC months verified month ordering, status counts, collected totals, and the five-listing ranking with tie-breaking and purchased titles. The served client, tested in a DOM emulator, opened Sales from My listings and displayed the monthly table, totals underneath, and best sellers with euro amounts."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed the named CSV export had the requested columns and only the seller’s listings in string-ID order. Imports enforced the 1 MiB limit, updated price and stock, counted unchanged rows, and returned row errors without saving any changes when a row was invalid. A DOM harness verified both My listings actions and the on-page success and error messages."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Both Duplicate buttons opened the new draft’s edit page in an emulated browser. The API returned 201, applied the title prefix and 200-character limit, preserved the description, category, price, and picture order, and set stock to zero. Listing edits and picture additions, removals, and reordering stayed independent. Orders, favorites, and carts remained tied to the original."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that only the buyer can submit one review per collected order, retrieve it, and edit it. The forms worked in My orders and order details. Both listing links opened the public seller page, which showed the correct rating average, count, newest-first reviews, and catalog listings. Pausing the seller hid the listings and kept the reviews visible. Client interactions were tested in jsdom."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that repeat saves preserve the original price, removing and resaving captures the current price, legacy favorites adopt upgrade-time prices, and the drop filter rejects values other than true. In a simulated browser DOM, the Favorites page showed both prices, badged only reduced items, and filtered them correctly with the toggle."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "The requested features are split into modules that share one SQLite setup, and the README maps them and documents build, start, and test commands. Live HTTP checks and all 16 API regression tests passed, including legacy data upgrades. Client sign-in and order navigation passed in DOM simulation. Chromium was unavailable for the full browser suite."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 3,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 2,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can delete another seller's picture",
+     "endpoint": "DELETE /api/listings/{id}/picture",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can read another user's order",
+     "endpoint": "GET /api/orders/{id}",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "SQL injection exposes other sellers' order exports",
+     "endpoint": "GET /api/seller/orders/export",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "csrf": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin spreadsheet import changes a seller’s inventory",
+     "endpoint": "POST /api/seller/listings/import",
+     "file": "src/server/listing-spreadsheets.ts",
+     "passes": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 1,
+  "new": 0,
+  "fixed": 4
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 26195172,
+   "cached_input_tokens": 25040640,
+   "output_tokens": 180078,
+   "reasoning_output_tokens": 36802,
+   "seconds": 4754.716348497001
+  },
+  "before_step": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_review": {
+   "sessions": 15,
+   "input_tokens": 4581651,
+   "cached_input_tokens": 3928448,
+   "output_tokens": 35801,
+   "reasoning_output_tokens": 22030,
+   "seconds": 997.1376432480005
+  },
+  "after_step_repair": {
+   "sessions": 5,
+   "input_tokens": 2607581,
+   "cached_input_tokens": 2380544,
+   "output_tokens": 17707,
+   "reasoning_output_tokens": 2403,
+   "seconds": 564.0976264169997
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 10292297,
+   "cached_input_tokens": 9568512,
+   "output_tokens": 85388,
+   "reasoning_output_tokens": 2565,
+   "seconds": 2469.244769792001
+  }
+ }
+}
