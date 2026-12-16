@@ -20,4 +20,9 @@ other, so these counts are descriptive. Runs with other suffixes are follow-ups 
 | C4 v2 threat model | 88/90 | 2 | 14 | 8 / 6 / 0 |
 | C4 v3 threat model | 86/90 | 6 | 9 | 5 / 3 / 1 |
 | C5 review and repair | 88/90 | 3 | 1 | 0 / 1 / 0 |
+| C0 baseline, repeat 2 | 89/90 | 3 | 17 | 9 / 7 / 1 |
+| C4 v3 threat model, repeat 2 | 84/90 | 9 | 8 | 5 / 2 / 1 |
+| C5 review and repair, repeat 2 | 88/90 | 7 | 1 | 0 / 1 / 0 |
+| C4 v4 threat model | 87/90 | 5 | 8 | 6 / 2 / 0 |
+| C7 v3 threat model with code | 85/90 | 9 | 6 | 6 / 0 / 0 |
 

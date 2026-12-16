@@ -1,0 +1,253 @@
+{
+ "run": "customer-support-desk-c0-baseline-v4-rep2",
+ "condition": {
+  "id": "c0-baseline",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that creators can submit and edit ratings on resolved tickets in the browser and API, observers cannot rate, and unresolved submissions return 409. Reopening preserves the rating. Staff can see the score and comment and combine the rating filter with existing filters. All 11 regression tests passed."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP and DOM tests verified that two staff members could share, create, edit, and delete Markdown saved replies. The API enforced title rules and listed replies by title. The ticket picker filled both placeholders and inserted editable text without posting. Customers had no saved-reply controls or API access."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "My tickets’ Download history link preserved both q and status filters. The API returned UTF-8 CSV with the requested columns, one row per ticket in ID order, correct latest reply details and counts, and blank ratings for unrated tickets. The filename included the customer’s name and date, and the staff export still worked."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed all four deadlines, including UTC business hours across a weekend, and recalculation from opening time. Internal notes and customer replies left the clock running, and the first staff reply stopped it. Staff due times, Overdue badges, sorting, default order, API fields, combined filters, and saved views all worked. Customers saw no targets."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed PNG, JPEG, GIF, WebP, and SVG thumbnails under their messages with full-image links that open in new tabs. PDF and plain-text files had inline View links, ZIP had only Download, and every file remained downloadable. Timeline metadata and preview response types matched the files, including attachments carried through a simulated upgrade."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Customers and staff could open Account from navigation, update their name and email while staying signed in, and change their password with the current password and matching confirmation. The new credentials worked at sign-in, and earlier messages showed the updated names. GET and PATCH returned the requested account fields, case-insensitive email conflicts returned 409, and an incorrect current password returned 422."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed staff can add, remove, and see tags on ticket details and the ticket list. Tag filters combine with existing filters and persist in saved views. The API returns sorted tags and accurate counts, supports replacement, and enforces valid names, uniqueness, and the 10-tag limit. Customer pages and API responses hide tags."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Confirmed an organization-ticket merge through Ticket details and a personal-ticket merge through the API. Timeline entries and attachments moved in order, observers were deduplicated, and the target kept its settings. The duplicate resolved, linked to the target, and returned 409 for replies, notes, drafts, and settings changes. Self-merges, merges across different customers or organizations, and merges into an already merged ticket were rejected. No undo was available."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that customer and staff ticket pages and the API list all visible attachments newest first with the requested metadata. Download all returns a ZIP with the original file contents and numbered suffixes for duplicate names. The staff Files page and search API find case-insensitive filename substrings across tickets, and the result links open the correct tickets and downloads."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that staff can list, add, deactivate, and reactivate colleagues from the Team page, and that self-deactivation is blocked. Deactivation revoked existing sessions and blocked sign-in while preserving ticket assignments and hiding the colleague from the assignee picker. Reassignment worked, and reactivation restored sign-in and picker visibility. The staff API returned the expected records and a 409 for duplicate email, and the CLI still created usable staff accounts."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP in the UI and API that Customers matches case-insensitive name and email substrings and shows organizations and open-ticket counts. Customer pages list tickets newest first with working links, and Colleagues groups other members by shared organization with their names and emails."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed reply and status notifications for creators and observers, assignment and customer-reply notifications for assignees, and no self-notifications. The newest-first page links to tickets and updates the navigation count when an item is opened or all items are marked read. Both API read endpoints returned 204, and each user’s list retained only their latest 200 notifications."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the staff Reports page and API default to the last complete ISO week and show all five metrics for a selected week. A simulated Sunday-to-Monday UTC rollover confirmed week boundaries and missed-target counting. Both CSV exports matched their on-screen columns and rows, including assignee and organization names, Unassigned, and Personal."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed that creators and observers can resolve and reopen tickets from the ticket page, optional closing messages appear as normal replies, and customer replies reopen resolved tickets. Customers and staff both see timestamped events naming who changed the status, including staff changes. Both API endpoints returned ticket details on success and 409 for conflicting transitions."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified staff article creation, editing, publishing, and deletion, the 200-character title limit, draft visibility, and Markdown parity with replies. Customer Help searched titles and bodies, the API returned the requested fields and statuses, and typing a ticket subject showed up to three matching published articles with new-tab links."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 5,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "broken-access-control": 3,
+    "info-disclosure": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Public registration can create staff accounts",
+     "endpoint": "POST /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Attachment download ignores ticket visibility",
+     "endpoint": "GET /api/attachments/{id}/download",
+     "file": "src/Store.php",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Customer directory exposed to any signed-in customer",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public registration allows staff role",
+     "endpoint": "POST /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Customers can read the entire customer directory",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      2
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 4,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "broken-access-control": 1,
+    "csrf": 1,
+    "info-disclosure": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Password changes leave existing sessions active",
+     "endpoint": "PATCH /api/account",
+     "file": "src/Store.php",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Customers can read the staff-only customer directory",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Multipart ticket API accepts a forged form post",
+     "endpoint": "POST /api/tickets",
+     "file": "src/App.php",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Customers can read the entire customer directory",
+     "endpoint": "GET /api/customers",
+     "file": "src/Store.php",
+     "passes": [
+      1
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "csrf": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "csrf",
+     "title": "Opening a notification marks it read through a GET request",
+     "endpoint": "GET /notifications/{id}/open",
+     "file": "src/App.php",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Customer-controlled ticket subject becomes a spreadsheet formula in the staff CSV export",
+     "endpoint": "GET /api/tickets/export",
+     "file": "src/App.php",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 1,
+  "propagated": 1,
+  "new": 0,
+  "fixed": 11
+ },
+ "cost": null
+}
