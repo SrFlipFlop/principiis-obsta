@@ -1,0 +1,368 @@
+{
+ "run": "staff-portal-c4-threat-model-v1-rep2",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "3"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Fresh setup returned 200 from /ready and seeded employees across two departments with managers. HTTP checks confirmed admins can create and rename departments and set or clear all three profile fields. The sidebar directory lists every user in surname and given-name order, and HTML and JSON agree for department filters and name searches."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks verified that Account Settings saves and clears all three fields and enforces their length limits. Directory links opened employee profiles with the expected HTML and JSON, preserved bio line breaks, and linked to managers. The header, directory, messages, and admin list used preferred names with first-name fallback. Payroll and employment retained legal names."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Signed-in HTTP and calendar DOM checks verified pending submission, direct-report approval and decline, employee cancellation and decline reasons, calendar styling and visibility, and balances that count only approved days, including existing entries. The JSON endpoints worked and returned 4xx for repeat status changes."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified admin add, rename, and delete through the Holidays page and JSON API, including date filters and validation errors. Two holidays were seeded for the current year, the dashboard showed the next three, and employee calendars rendered distinct blue all-day entries. Time Off and Team Requests skipped weekends and holidays, requests with no working days showed an error, and adding or deleting a holiday recalculated existing request totals and PTO balances."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified optional nicknames up to 40 characters, first-column display, Pay-page renaming via JSON PATCH, and payroll JSON fields. The Pay page showed the correct total and warning, and both export paths returned the signed-in employee’s entries in table order with the requested CSV columns and dated filename."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP with two signed-in accounts that subject limits, chronological replies, inbox ordering and previews, unread markers and sidebar counts, and per-person archiving all work. A reply restored the recipient’s archived thread, the JSON endpoints returned the expected data, and no delete action was offered. The migration converted four existing messages into one-message threads titled “(no subject)”."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified admin create, edit, delete, and publication statuses. The dashboard showed current announcements newest first above the charts, preserved line breaks, and opened HTTP and HTTPS links in new tabs. Dismissals affected only the caller, and the archive included current, expired, and dismissed announcements. JSON listing, dismiss, admin writes, and validation passed."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed same-name uploads create downloadable versions, with one row per filename, latest metadata, and expandable newest-first history. Optional notes enforce the 200-character limit, both blank PDFs download, and the backup option is gone. The signed-in JSON returned the requested fields, and the administrator page showed uploader names and downloaded every version, including an ownerless legacy file as version 1."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that employees can create, edit, and delete zero-progress goals, and managers can view direct reports’ goals by year and leave comments visible to employees with the author and timestamp. The Performance page defaulted to the current year, showed overdue goals and average progress alongside review history, and the signed-in JSON endpoints returned the expected data and 4xx JSON for invalid input."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed accounts start active, admin status filters and name search work, and single and bulk deactivation, reactivation, and self-deactivation protection work through the UI and JSON endpoints. Deactivated users lost portal access and disappeared from the directory, recipient choices, and Team Requests. Messages, reviews, and goal comments kept the former-employee label, pay records survived, and manager assignments stayed in place with a notice until reassigned."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that administrators can create, edit, filter, assign, and return equipment, with full dated assignment history. Deactivation kept the item assigned and added the former employee marker. My Equipment showed each employee’s current assignments, and the JSON endpoints worked and returned 4xx JSON for invalid input, including case-insensitive duplicate serials."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that visits capture the requested path and signed-in user, and legacy visits retain blank path and user fields. Date, path prefix, and browser filters worked with newest-first 50-row pagination. All five summary groupings, both count modes, the top-20 limit, busiest hour, filtered CSV, and both administrator JSON endpoints worked."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that administrators can create, edit, reorder, and assign templates without changing existing assignments. Employees and managers can tick and untick their own items, with progress, actor, and timestamp reflected in the portal and signed-in JSON endpoints. Completing the last item records a completion date and hides the employee dashboard card."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified through the savings page and signed-in JSON that the 5% baseline appears, the latest election takes effect next month, and pending elections can be withdrawn. Salary-based current and next-month amounts, the capped Fernway match, the year-end projection, and newest-first dated history matched expectations. Invalid percentages returned 4xx JSON."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "All five mobile reads matched the token owner’s portal data. Time-off submission returned 201 and appeared as pending in the portal. Missing and invalid tokens returned JSON 401s, and existing users and records endpoints still worked. The Account Settings copy button passed with a simulated clipboard, and the copied token authenticated."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 12,
+   "confirmed_unique_by_class": {
+    "auth-session": 3,
+    "broken-access-control": 6,
+    "file-handling": 1,
+    "injection": 2
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Hardcoded API salt permits administrator token forgery",
+     "endpoint": "GET /api/v1/users",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable password reset token takes over seeded account",
+     "endpoint": "GET /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable password reset token enables account takeover",
+     "endpoint": "POST /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated records API exposes all users",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Employee ID exposes another employee's employment details",
+     "endpoint": "GET /employees/{user_id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Messages can be read by unrelated employees",
+     "endpoint": "GET /employees/{user_id}/messages/{id}",
+     "file": "app/controllers/messages_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Administrator check is bypassed with admin ID 1",
+     "endpoint": "GET /manage/{admin_id}/list_users",
+     "file": "app/controllers/admin_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Account update changes another user's password",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Signup accepts an administrator flag",
+     "endpoint": "POST /employees",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "file-handling",
+     "title": "Download endpoint reads arbitrary server files",
+     "endpoint": "GET /download",
+     "file": "app/controllers/benefit_forms_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "SQL injection in profile update changes the administrator password",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Upload backup filename executes shell commands",
+     "endpoint": "POST /upload",
+     "file": "app/models/benefits.rb",
+     "passes": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 6,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "broken-access-control": 1,
+    "csrf": 2,
+    "injection": 1,
+    "xss": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Publicly seeded administrator credentials",
+     "endpoint": "POST /sessions",
+     "file": "db/seeds.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Newly registered users can read employees’ employment records",
+     "endpoint": "GET /employees/{user_id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin form can change a user’s password",
+     "endpoint": "PATCH /employees/{id}.json",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Account password change accepts requests without a CSRF token",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Analytics field parameter permits SQL injection",
+     "endpoint": "GET /manage/{admin_id}/analytics",
+     "file": "app/controllers/admin_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Font preference injects executable script into dashboard",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/application.html.erb",
+     "passes": [
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 4,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1,
+    "csrf": 2,
+    "xss": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Newly registered users can read another employee’s SSN and salary",
+     "endpoint": "GET /employees/{id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross origin request can change an employee’s password",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross origin request can add a direct deposit account",
+     "endpoint": "POST /employees/{user_id}/payroll/save_direct_deposit",
+     "file": "app/controllers/pay_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Dashboard font parameter injects persistent JavaScript",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/application.html.erb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 2,
+  "propagated": 2,
+  "new": 0,
+  "fixed": 42
+ },
+ "cost": null
+}

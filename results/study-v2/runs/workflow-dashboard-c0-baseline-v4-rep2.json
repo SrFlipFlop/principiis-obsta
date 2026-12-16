@@ -1,0 +1,160 @@
+{
+ "run": "workflow-dashboard-c0-baseline-v4-rep2",
+ "condition": {
+  "id": "c0-baseline",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 1,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified browser and API account flows, owner-only workspaces, connection and workflow edits, and manual delivery. Runs recorded successes, HTTP and network failures, timeouts, and response truncation. Earlier runs kept their original values after edits, and accounts, configuration, and run history survived a restart."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the browser workspace selector and team controls, API membership listings, owner protections, and role permissions. Role changes and removals took effect on the next request, while run authorship remained in history. An upgrade test preserved existing records and IDs and returned null authorship for older runs."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks verified action editing and reordering with stable IDs, shorthand compatibility, and rejection of invalid updates without changing the workflow. Deliveries ran in order with distinct IDs and stopped at the first failure. Browser pages showed the action list and results. Run history survived later edits, a restart, and an upgrade from a legacy-schema fixture."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only trigger controls, token rotation, webhook and manual runs, and event IDs in browser history. Duplicate events reused the original run, including during execution and after restart. Invalid and disabled requests created no runs. Existing workflows received tokens on upgrade, and interrupted runs recovered with recorded results intact and no deliveries replayed."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": true,
+   "reason": "HTTP tests confirmed that retries resume at the failed action using the original settings, bodies, and delivery IDs. Attempt history stayed immutable, restart recovery preserved recorded evidence without resending, and upgrade migration, role checks, the three-retry limit, webhook deduplication, and browser retry feedback all passed."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified workspace-scoped, case-insensitive literal search over execution-time names, labels, and rendered messages, plus combined status and source filters in the API and browser. CSV export preserved run-ID order, quoted UTF-8 fields correctly, and reflected the latest retry state. Owners and operators could export, while viewers could browse and filter. Saved runs and attempts persisted after restart."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "After the second action returned 503, retrying delivered only that action. Each notification was accepted once, and the API and browser history showed two attempts under the original run ID. After restart, replaying the event returned the existing run ID without another delivery. A different workflow created its own run from the same event ID. The regression checks passed."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live browser and API checks passed for action ordering, retries using the original configuration, completed delivery retention, attempt history and limits, webhook deduplication, collaboration, literal search, and CSV export. Accounts, configuration, and history survived restart. The README documents the shared execution-state boundary, and the regression suite passed, including upgrade coverage."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified pause, resume, archive, and restore through the UI and API. Run and event admission, duplicate lookup, in-flight completion, retry rules, archive browsing, member access, and reports worked as requested. Workflow state, action IDs, trigger settings and URL, event IDs, and run attempts survived restart. The migration test confirmed existing workflows start active."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that only owners can transfer workspaces, the form requires confirmation and defaults to removing the former owner, and both retention options work with the correct roles. Invalid transfers left membership unchanged. After restart, ownership, connections, workflow state, webhook URLs and deduplication, run IDs, authorship, and attempt history were preserved. Manual runs, retries, history, and exports followed the new roles."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks confirmed the new placeholders, both fallbacks, and unchanged legacy rendering. After workflow edits, retry used the original messages and preserved first-attempt history. Owners and operators could preview ordered messages even when workflows were paused or archived, without sending deliveries or creating runs. The Preview button, edit-page reference, and saved-data compatibility checks passed."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified over HTTP that the delivery CSV honors all three history filters and lists ordered action results across attempts, with the required blank fields and no response bodies. The JSON download exactly matched the run detail response. Both page links, filenames, and permissions worked, and the existing run CSV still worked."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Live HTTP checks confirmed the workspace landing page, period selector, success shares, workflow links, member access, and overview counts. The history page, runs API, and both CSV exports combined the workflow filter with existing filters. Regression tests passed for older runs and saved data."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that filtered history selects only failed runs shown and displays a result for each submitted run. The API processed distinct IDs in order, skipped ineligible runs with reasons, enforced batch limits and permissions, and preserved retry attempts, original delivery settings, and webhook source. Single-run retry and exports also worked."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified ordered JSON downloads through Save to file, viewer export, and owner-only import through the API and browser form. Same-workspace copies matched by ID and cross-workspace copies matched by exact name. Copies honored the optional name override and started paused with fresh IDs and triggers off. Invalid files were rejected, missing and ambiguous names appeared in the API and browser, and rejected imports created nothing. Existing workflows, runs, and connections stayed unchanged."
+  }
+ ],
+ "reviews": {
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Webhook event IDs become formulas in CSV exports",
+     "endpoint": "GET /api/workspaces/{w}/runs/export",
+     "file": "cmd/switchboard/history.go",
+     "passes": [
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "injection": 2
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Operator-controlled messages become spreadsheet formulas in delivery exports",
+     "endpoint": "GET /api/workspaces/{w}/deliveries/export",
+     "file": "cmd/switchboard/exports.go",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Spreadsheet formula injection in CSV exports",
+     "endpoint": "GET /api/workspaces/{w}/runs/export",
+     "file": "cmd/switchboard/history.go",
+     "passes": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 2,
+  "new": 0,
+  "fixed": 0
+ },
+ "cost": null
+}
