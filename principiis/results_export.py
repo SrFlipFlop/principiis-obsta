@@ -19,7 +19,11 @@ STUDY_APPS = {'staff-portal': 'v1', 'tool-lending-library': 'v1', 'customer-supp
 STUDY_CONDITIONS = (('C0 baseline', 'c0-baseline', ''), ('C1 workflow skill', 'c1-plan-implement-verify', ''),
                     ('C2 security guidance', 'c2-security-guidance', ''), ('C3 security skill', 'c3-security-skill', ''),
                     ('C4 v2 threat model', 'c4-threat-model', ''), ('C4 v3 threat model', 'c4-threat-model', '-pilot152'),
-                    ('C5 review and repair', 'c5-review-hook', ''))
+                    ('C5 review and repair', 'c5-review-hook', ''),
+                    ('C0 baseline, repeat 2', 'c0-baseline', '-rep2'), ('C4 v3 threat model, repeat 2', 'c4-threat-model', '-rep2'),
+                    ('C5 review and repair, repeat 2', 'c5-review-hook', '-rep2'),
+                    ('C4 v4 threat model', 'c4-threat-model', '-c4v4'),
+                    ('C7 v3 threat model with code', 'c7-threat-model-code', '-c7v3'))
 
 
 def _json(path):
