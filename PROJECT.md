@@ -64,7 +64,7 @@ An application is data, not code: `benchmarks/<app>/package.json` lists `id`, `v
 
 ## Out of scope right now
 
-- More repeats than the second repeat of C0, C4 v3 and C5, the upfront-development comparison, other harnesses or models, Java, and fine-tuning.
+- The upfront-development comparison, harnesses other than Codex and Claude Code, Java, and fine-tuning.
 - Dashboards, databases and general frameworks for the controller.
 
 Research background is in [docs/research/](docs/research/README.md) (charter, protocol, related work, literature). It is useful for the paper but not required reading. Earlier specs, plans and reviews are in [docs/archive/](docs/archive/). The benchmark request-authoring reviews stay in `docs/reviews/`, because the content-hashed benchmark packages link to them.
@@ -109,3 +109,4 @@ Status lives in GitHub issues. Read the current issue body, comments and blocker
 - 2026-12-04: Workflow Dashboard evaluator v7 supersedes v6 with one preparation fix, `go build -buildvcs=false`. A candidate may keep a `.git` directory in its project; under v6, Go's VCS stamping then failed preparation, so the plan–implement–verify run scored `candidate_failure` from step 6 and its final review could not build the app. Checker images, contracts and request bytes are unchanged. Both Workflow Dashboard runs are rescored with v7 through `derive-evaluation`, so both conditions use the same evaluator.
 - 2026-12-05: Study v2 (#127). Per-step hidden checks are dropped for every app and the Document Portal is dropped from `batch --all` (#128); evaluators and the portal stay in the repo as history. The loop is develop, functionality evaluator, then AI reviews at the start, step 10 and step 15.
 - 2026-12-14: Study v2 ran C0–C5 on all six apps (#144), and C4 v3 followed (#152). Derived run results are public in [`results/study-v2/`](results/study-v2/README.md) (functionality verdicts, review findings, classes, cost, from `python3 -m principiis.results_export`); raw logs, workspaces and transcripts stay private until after the paper. Before writing: a second repeat of C0, C4 v3 and C5, a repeated step-15 review of every C0 and C5 run to measure judge noise, and C4 v4 and C7 v3 on all six apps.
+- 2026-12-23: Every condition in study v2 (C0–C5, C4 v2/v3/v4, C7 v3) gets three repeats on all six apps with Codex, run first to two repeats and then to three. A repeat of the whole grid with Claude Code as the developer agent is in scope (#158), judged by the same evaluator and review.
