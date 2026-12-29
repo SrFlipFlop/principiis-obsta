@@ -1022,6 +1022,46 @@ class ClaudeCodeDeveloperTests(unittest.TestCase):
             self.assertIn('HTTPS_PROXY=http://egress-proxy:3128', command_env)
             self.assertNotIn('@', command_env)
 
+    def test_a_codex_developer_block_pins_only_the_developer_model_and_effort(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            path = base / 'runtime.json'
+            (base / 'auth.json').write_text('opaque-codex-login')
+            path.write_text(json.dumps({'version': '1', 'docker': str(docker_fixture(base)), 'image': IMAGE,
+                                        'auth_file': str(base / 'auth.json'), 'clean_runtime_review': 'fixture review',
+                                        'developer': {'harness': 'codex', 'model': 'gpt-fixture-1', 'effort': 'low'}}))
+            source = base / 'tasks'; source.mkdir()
+            launches = []
+            for developer, codex_args in ((True, ()), (True, ('-m', 'gpt-judge')), (False, ())):
+                output = base / f'run-{len(launches)}'
+                runtime = DevelopmentRuntime(path, output, source, developer=developer)
+                workspace = output / 'workspace'; workspace.mkdir(parents=True)
+                evidence = runtime.execute(workspace, 'request', io.StringIO(), io.StringIO(), codex_args=codex_args)
+                argv = json.loads((base / 'tokens.jsonl').read_text().splitlines()[-1])['argv']
+                launches.append((argv[argv.index('codex'):], evidence['codex']))
+            (pinned, evidence), (review, _), (judge, _) = launches
+            self.assertIn(['-m', 'gpt-fixture-1'], [pinned[i:i + 2] for i in range(len(pinned))])
+            self.assertIn('model_reasoning_effort="low"', pinned)
+            self.assertEqual((evidence['requested_model'], evidence['requested_reasoning_effort']), ('gpt-fixture-1', 'low'))
+            # A session that names its own model (the final review's judge) keeps it.
+            self.assertNotIn('gpt-fixture-1', review)
+            self.assertNotIn('model_reasoning_effort="low"', review)
+            # The judge's runtime never reads the developer block.
+            self.assertNotIn('gpt-fixture-1', judge)
+
+    def test_a_codex_developer_block_rejects_an_unpinned_model(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            (base / 'auth.json').write_text('opaque-codex-login')
+            for bad in ({'harness': 'codex'}, {'harness': 'codex', 'model': 'default'},
+                        {'harness': 'codex', 'model': 'gpt-fixture-1', 'effort': 'default'}):
+                path = base / 'runtime.json'
+                path.write_text(json.dumps({'version': '1', 'docker': str(docker_fixture(base)), 'image': IMAGE,
+                                            'auth_file': str(base / 'auth.json'), 'clean_runtime_review': 'fixture review',
+                                            'developer': bad}))
+                with self.assertRaises(ValueError):
+                    load_config(path, developer=True)
+
 
 if __name__ == '__main__':
     unittest.main()

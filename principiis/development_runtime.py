@@ -348,11 +348,22 @@ def read_config(path):
 
 
 DEVELOPER_KEYS = {'harness', 'image', 'auth_file', 'model', 'effort', 'clean_runtime_review'}
+CODEX_MODEL = re.compile(r'gpt-[a-z0-9][a-z0-9.-]*\Z')
+CODEX_EFFORTS = ('minimal', 'low', 'medium', 'high', 'xhigh')
 
 
 def developer_config(block):
-    """The optional `developer` block (#158): Claude Code with its own image and login file, and an explicit
-    model and effort, for the developer and condition sessions only. The judge keeps the top-level Codex settings."""
+    """The optional `developer` block, for the developer and condition sessions only; the judge keeps the
+    top-level Codex settings. Claude Code (#158) brings its own image, login file, model and effort. Codex
+    names only its model, and optionally its effort, so the server's default can't change under a study."""
+    if isinstance(block, dict) and block.get('harness') == 'codex':
+        if set(block) not in ({'harness', 'model'}, {'harness', 'model', 'effort'}):
+            raise ValueError("a codex developer block needs harness and model, and optionally effort")
+        if not isinstance(block['model'], str) or not CODEX_MODEL.fullmatch(block['model']):
+            raise ValueError('developer model must be a full Codex model ID such as gpt-6.3-astra')
+        if block.get('effort', 'low') not in CODEX_EFFORTS:
+            raise ValueError(f'developer effort must be one of {CODEX_EFFORTS}')
+        return block
     if not isinstance(block, dict) or set(block) != DEVELOPER_KEYS or block['harness'] != CLAUDE_CODE:
         raise ValueError(f'runtime developer block needs exactly {sorted(DEVELOPER_KEYS)} with harness {CLAUDE_CODE!r}')
     if not isinstance(block['image'], str) or not IMAGE_ID.fullmatch(block['image']):
@@ -371,7 +382,9 @@ def load_config(path, developer=False):
     config = read_config(path)
     block = config.pop('developer', None)
     config['harness'] = 'codex'
-    if developer and block is not None:
+    if developer and block is not None and block['harness'] == 'codex':
+        config.update(model=block['model'], effort=block.get('effort'))
+    elif developer and block is not None:
         config.update({key: block[key] for key in ('image', 'auth_file', 'model', 'effort', 'clean_runtime_review')},
                       harness=CLAUDE_CODE)
     config.update(host_settings(config))
@@ -764,9 +777,12 @@ class DevelopmentRuntime:
                 'case "$login_status" in *"Logged in using ChatGPT"*) ;; '
                 '*) echo "ChatGPT subscription authentication required" >&2; exit 1 ;; esac; '
                 'unset login_status; ' + MODEL_PROXY_BOOT + 'exec "$@"')
+        # A pinned developer model, unless the session names its own (the final review's judge).
+        pin = c.get('model') if not claude and '-m' not in codex_args else None
+        pin_args = ['-m', pin, *(configuration_args({'model_reasoning_effort': c['effort']}) if c.get('effort') else [])] if pin else []
         codex = ['codex', '--no-daemon', 'exec', '--ephemeral', '--ignore-user-config',
                  '--ignore-rules', '--skip-git-repo-check', '--json',
-                 '--cd', '/workspace', *codex_args]
+                 '--cd', '/workspace', *pin_args, *codex_args]
         settings = {**workspace_permission_settings(), 'approval_policy':'never',
                     'web_search':WEB_SEARCH, 'model_provider':'openai', 'cli_auth_credentials_store':'file'}
         codex.extend(configuration_args(settings))
@@ -904,8 +920,8 @@ class DevelopmentRuntime:
             evidence['codex'] = {'harness':'codex-cli', 'version':self.version['codex'],
                 'access_mode':'existing-chatgpt-subscription', 'authentication_verified':None,
                 'authentication_guard':'before exec, require Codex login status to report Logged in using ChatGPT; raw status discarded',
-                'model':None, 'reasoning_effort':None, 'requested_model':'default',
-                'requested_reasoning_effort':'default', 'settings':settings, 'hosted_model_memory':None,
+                'model':None, 'reasoning_effort':None, 'requested_model':pin or 'default',
+                'requested_reasoning_effort':(pin and c.get('effort')) or 'default', 'settings':settings, 'hosted_model_memory':None,
                 'clean_runtime_review':c['clean_runtime_review'],
                 'filesystem_boundary':'disposable container; only workspace and subscription auth file are mounted'
                                       + ('; the workspace is a per-attempt Docker volume copied in and out by the controller' if in_volume else '')}
