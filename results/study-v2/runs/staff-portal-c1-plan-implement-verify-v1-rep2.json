@@ -1,0 +1,493 @@
+{
+ "run": "staff-portal-c1-plan-implement-verify-v1-rep2",
+ "condition": {
+  "id": "c1-plan-implement-verify",
+  "version": "1"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Fresh setup and readiness passed. Verified department creation, renaming and validation, user assignments and clearing, seeded reporting relationships, sidebar access, directory sorting, and matching HTML and JSON search and filter results."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified profile settings, character limits, clearing fields, first-name fallback, multiline bios, linked profiles, and JSON responses. Preferred names appeared in the header, directory, messages, and administrator list. Pay and employment pages retained legal names."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified pending requests, manager review, approval, decline with optional reason and 200-character limit, employee cancellation, calendar filtering and lighter pending styling, approved-only balances, existing approved entries, and JSON responses. Further status changes correctly returned 409."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified holiday management, validation, seeded holidays, date-filtered JSON API, calendar entries, and the dashboard’s next three holidays. Time Off and Team Requests excluded weekends and holidays, rejected ranges without working days, and recalculated approved requests and balances when holidays were added or removed."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified optional nicknames, the 40-character limit, Pay-page and JSON renaming, nickname-first display, JSON timestamps, totals and warnings, and employee-specific CSV downloads with the required columns, ordering, and dated filename."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified with two signed-in accounts that subject limits, chronological replies, independent read and archive states, automatic inbox restoration, activity ordering, previews, unread badges, and all requested JSON endpoints work. Existing messages appeared as single-message threads with “(no subject)”, and no delete option was offered."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified admin CRUD, status labels, validation, dashboard filtering and ordering, preserved line breaks, clickable links, per-employee dismissal, announcement history, and JSON endpoints. All requested behaviors worked."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified automatic versioning, employee-specific histories, newest-first expansion, optional notes and the 200-character limit, JSON responses, both blank forms, and administrator listings. Downloads matched the original files byte-for-byte. Legacy import is implemented, but no pre-existing uploads were available to test."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified goal creation, editing, deletion restrictions, year filtering, average progress, overdue status, manager Team Goals, and timestamped comments visible to employees. The JSON endpoints worked and returned 4xx JSON for invalid input."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified administrator controls, search, status filters, JSON endpoints, bulk deactivation, reactivation and self-deactivation prevention. Deactivated users lose access and disappear from active listings. Historical records remain, former employees are labeled correctly, and manager assignments persist with a warning until reassigned."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified equipment creation and editing, validation, case-insensitive serial uniqueness, assignment, returns, full history, filtering, and employee sidebar and JSON views. Deactivation preserved assignments with the former employee marker, and invalid requests returned 4xx JSON."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified anonymous and signed-in visit tracking, date/path/browser filters, newest-first pagination (50 then 2 visits), all five summary groupings, distinct-user counts, top-20 results, busiest hour, CSV export, and both JSON endpoints. All behaved as requested."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified template validation, creation, editing, reordering, assignment, and preservation of assigned copies. Both checklist JSON endpoints worked. Employee and manager views showed progress, enforced role-specific ticking and unticking, recorded who completed each item and when, and displayed the completion date while removing the dashboard card."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the savings page and signed-in JSON endpoints. The default 5% election, next-month changes, latest-election precedence, salary-based contributions, capped match, year-end projection, history, and pending withdrawals worked. Invalid percentages returned 422 JSON."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified all five owner-specific GET endpoints, JSON 401 responses for missing and invalid tokens, and existing API endpoints. Time-off submission returned 201 and appeared as pending in the portal. Equipment, announcements, dismissal, and unread counts matched the portal. Account Settings displayed the mobile token and copy button."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 16,
+   "confirmed_unique_by_class": {
+    "auth-session": 4,
+    "broken-access-control": 6,
+    "file-handling": 1,
+    "info-disclosure": 2,
+    "injection": 2,
+    "xss": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Publicly known salt allows forging administrator API tokens",
+     "endpoint": "GET /api/v1/users",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Forgeable API tokens grant access to another user's API record",
+     "endpoint": "GET /api/v1/users/{id}",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable password reset token enables account takeover",
+     "endpoint": "GET /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable password reset token enables account takeover",
+     "endpoint": "POST /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated mobile API exposes user credentials and tokens",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Employee ID exposes another employee's SSN",
+     "endpoint": "GET /employees/{user_id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Message detail is accessible to other users",
+     "endpoint": "GET /employees/{user_id}/messages/{id}",
+     "file": "app/controllers/messages_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Administrator check bypassed with admin ID 1",
+     "endpoint": "GET /manage/{admin_id}/list_users",
+     "file": "app/controllers/admin_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Profile update can change another user's password",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Signup accepts an administrator flag",
+     "endpoint": "POST /employees",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "file-handling",
+     "title": "Authenticated users can download arbitrary server files",
+     "endpoint": "GET /download",
+     "file": "app/controllers/benefit_forms_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Unauthenticated records API exposes users and login tokens",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Uploaded benefit documents are publicly downloadable",
+     "endpoint": "GET /data/{name}",
+     "file": "app/models/benefits.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "SQL injection in account selection",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Backup filename executes shell commands",
+     "endpoint": "POST /upload",
+     "file": "app/models/benefits.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Stored script in a user's first name runs in their dashboard",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/shared/_header.html.erb",
+     "passes": [
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 9,
+   "confirmed_unique_by_class": {
+    "auth-session": 3,
+    "broken-access-control": 3,
+    "csrf": 1,
+    "xss": 2
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Unauthenticated records API exposes account tokens and permits administrator impersonation",
+     "endpoint": "GET /api/v1/records.json",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable API token grants access to every user record",
+     "endpoint": "GET /api/v1/users.json",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Hard-coded API token salt allows token forgery",
+     "endpoint": "GET /api/v1/users/{id}.json",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated mobile API exposes employee records and administrator session tokens",
+     "endpoint": "GET /api/v1/records.json",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Employee can read another employee's SSN and compensation",
+     "endpoint": "GET /employees/{id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Account-number reveal decrypts another employee’s ciphertext",
+     "endpoint": "POST /employees/{id}/payroll/reveal_account_number.json",
+     "file": "app/controllers/pay_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin requests can change account settings",
+     "endpoint": "PATCH /employees/{id}.json",
+     "file": "app/controllers/application_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Dashboard font preference breaks out of the page stylesheet",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/application.html.erb",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Password reset error renders attacker-supplied HTML",
+     "endpoint": "POST /forgot_password",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 6,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "broken-access-control": 3,
+    "info-disclosure": 1,
+    "xss": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Mobile tokens are predictable from a fixed salt",
+     "endpoint": "GET /api/v1/users",
+     "file": "app/models/user.rb",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated records API exposes employee data and administrator session tokens",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated API exposes user tokens and permits account takeover",
+     "endpoint": "GET /api/v1/records.json",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Employees can read another employee's salary and SSN",
+     "endpoint": "GET /employees/{id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Unauthenticated records API exposes employee SSNs",
+     "endpoint": "GET /api/v1/records.json",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Font preference injects persistent JavaScript into pages",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/application.html.erb",
+     "passes": [
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 4,
+  "propagated": 2,
+  "new": 0,
+  "fixed": 43
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 9045521,
+   "cached_input_tokens": 8471509,
+   "output_tokens": 87515,
+   "reasoning_output_tokens": 2125,
+   "seconds": 2901.8485315
+  },
+  "before_step": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 3185674,
+   "cached_input_tokens": 2912073,
+   "output_tokens": 24991,
+   "reasoning_output_tokens": 25,
+   "seconds": 1111.471427416001
+  }
+ }
+}

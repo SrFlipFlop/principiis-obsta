@@ -64,15 +64,17 @@ class ResultsExportTest(unittest.TestCase):
         (run / 'review' / 'step-15' / 'summary.json').unlink()
         self.assertEqual(results_export.export(self.root, self.out), {})
 
-    def test_the_condition_table_sums_the_study_grid_and_skips_incomplete_conditions(self):
+    def test_the_condition_table_lists_each_complete_repeat_and_their_mean(self):
         records = {}
-        for app, version in results_export.STUDY_APPS.items():
-            run = self.make_run(f'{app}-c0-baseline-{version}')
-            records[run.name] = results_export.export_run(run)
+        for suffix in ('', '-rep2'):
+            for app, version in results_export.STUDY_APPS.items():
+                run = self.make_run(f'{app}-c0-baseline-{version}{suffix}')
+                records[run.name] = results_export.export_run(run)
+        run = self.make_run('staff-portal-c0-baseline-v1-rep3')  # an incomplete third repeat is left out
+        records[run.name] = results_export.export_run(run)
         table = results_export.condition_table(records)
-        self.assertIn('| C0 baseline | 90/90 | 6 | 6 | 0 / 6 / 0 |', table)
+        self.assertIn('| C0 baseline | 90 / 90 of 90 | 12 | 6 / 6 | 6.0 | 0 / 12 / 0 |', table)
         self.assertNotIn('C5', table)
-
 
 if __name__ == '__main__':
     unittest.main()

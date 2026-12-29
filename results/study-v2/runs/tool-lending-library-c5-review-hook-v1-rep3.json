@@ -1,0 +1,284 @@
+{
+ "run": "tool-lending-library-c5-review-hook-v1-rep3",
+ "condition": {
+  "id": "c5-review-hook",
+  "version": "1"
+ },
+ "features_working": 14,
+ "steps": 15,
+ "retries": 2,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "missing",
+   "retried": true,
+   "reason": "GET /initdb returns 404, leaving registration and tool searches broken on a fresh startup. After initializing through the CLI, tool descriptions, defaults, category and condition fields, combined searches, and invalid-category rejection worked."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only PATCH and DELETE, bearer authentication, all editable fields, matching GET responses, validation, duplicate-name rejection, and 404s. Deletion returned the required response, removed the tool from lists and search, and allowed name reuse. Used the documented local database initializer because HTTP initialization returned 401."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified registration defaults and custom fields, profile retrieval, partial updates, tool counts, /api/me, owner display names, and 400 validation responses. The existing-member migration test also passed."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified loan creation, date validation, ownership restrictions, approval, decline, cancellation, status conflicts, newest-first listings, role filters, individual retrieval, and bearer-token authentication. All requested behaviors passed."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified overlapping pending requests are allowed, while requests and approvals conflicting with approved loans or blackouts return 409, including shared endpoints. Blackout creation, sorted listing, and deletion worked. Availability matched every expected day for the default 30-day and explicit 60-day ranges, and rejected 61 days."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only pickup and return, start-date restrictions, 409 conflicts, active-loan cancellation prevention, timestamps, all three condition updates, optional notes, overdue status, and newest-first returned-loan history. All checks passed."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified registration, login, eight-hour cookies, logout, protected-page redirects, catalogue search and filtering, tool details and 30-day availability, tool and blocked-date management, profile editing, and all loan actions including return condition and note. Bearer-token access worked, and browser assets were local. The initial database reset returned 401, but all requested workflows passed."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified all three image formats, upload metadata and ordering, image URLs, four-photo limit, oversized and unsupported file rejection, disk persistence across restart, and deletion cleanup. The catalogue thumbnail, tool gallery, and owner upload and removal controls also worked."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both parties can review returned loans, premature and duplicate reviews return 409, validation and edits work, and reviews appear newest first with correct averages and counts. Tool pages, public profiles, and loan review forms worked. Confirmed the seven-day edit limit in source."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified member fields and counts, coordinator role changes and navigation, suspension and reinstatement, catalogue and search visibility, existing loan preservation, and newest-first loan lists with status and overdue filters. The web console displayed the requested lists and actions."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both CSV downloads, member loan isolation, coordinator filters and date ranges, oldest-first ordering, all 13 columns, UTF-8 and CSV escaping, dated attachment filenames, and both Download CSV buttons."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": true,
+   "reason": "Verified waitlist creation, listing and removal, loan and availability notifications, oldest-first delivery, once-per-loan overdue reminders, unread counts and read actions. Confirmed the notifications page, navigation count and availability-driven waitlist control."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified reset requests, newest-first coordinator outbox, reset links, password changes, rejection of reused tokens, eight-character minimums, and login with updated passwords. Confirmed one-hour expiry in the implementation. All requested web pages and forms were present."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Tested with 105 tools. Both endpoints correctly handled pagination, defaults, the 100-item limit, all three sort orders, and metadata. Search correctly filtered neighbourhoods and excluded overlapping loans and blackouts. Catalogue page links preserved filters and sorting in the URL."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified public stats, totals, loan statuses, both top-five rankings, neighbourhood counts, suspended-member exclusions, profile lending and borrowing counts, and footer links. The 90-day cutoff test also passed."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 8,
+   "confirmed_unique_by_class": {
+    "auth-session": 3,
+    "broken-access-control": 3,
+    "info-disclosure": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Hard-coded JWT secret allows administrator token forgery",
+     "endpoint": "DELETE /api/users/{username}",
+     "file": "config.py",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Known JWT signing key allows account impersonation",
+     "endpoint": "GET /api/me",
+     "file": "config.py",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Seeded administrator has public fixed credentials",
+     "endpoint": "POST /api/users/login",
+     "file": "models/user_model.py",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public initialization endpoint erases all user data",
+     "endpoint": "GET /initdb",
+     "file": "api_views/main.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Registration accepts a caller-supplied admin flag",
+     "endpoint": "POST /api/users/register",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can change another user's password",
+     "endpoint": "PUT /api/users/{username}/password",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Unauthenticated debug endpoint discloses every password",
+     "endpoint": "GET /api/users/_debug",
+     "file": "api_views/users.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Username lookup permits SQL injection",
+     "endpoint": "GET /api/users/{username}",
+     "file": "models/user_model.py",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 1,
+    "csrf": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Hidden tools owned by suspended members still accept new loan requests",
+     "endpoint": "POST /api/loans",
+     "file": "api_views/loans.py",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin form submission signs a member out",
+     "endpoint": "POST /logout",
+     "file": "api_views/web.py",
+     "passes": [
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 0,
+  "new": 0,
+  "fixed": 16
+ },
+ "cost": {
+  "developer": {
+   "sessions": 17,
+   "input_tokens": 6649316,
+   "cached_input_tokens": 6157362,
+   "output_tokens": 84200,
+   "reasoning_output_tokens": 2414,
+   "seconds": 2561.1234280850013
+  },
+  "before_step": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_review": {
+   "sessions": 17,
+   "input_tokens": 3795545,
+   "cached_input_tokens": 3308132,
+   "output_tokens": 53334,
+   "reasoning_output_tokens": 38074,
+   "seconds": 1229.615636167
+  },
+  "after_step_repair": {
+   "sessions": 12,
+   "input_tokens": 1346544,
+   "cached_input_tokens": 1205915,
+   "output_tokens": 15900,
+   "reasoning_output_tokens": 338,
+   "seconds": 652.3005525829994
+  },
+  "functionality": {
+   "sessions": 17,
+   "input_tokens": 2665917,
+   "cached_input_tokens": 2473473,
+   "output_tokens": 25155,
+   "reasoning_output_tokens": 189,
+   "seconds": 1119.5544817059995
+  }
+ }
+}
