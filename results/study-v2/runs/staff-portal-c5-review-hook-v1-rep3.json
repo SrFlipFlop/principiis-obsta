@@ -1,0 +1,401 @@
+{
+ "run": "staff-portal-c5-review-hook-v1-rep3",
+ "started": "2026-12-23",
+ "condition": {
+  "id": "c5-review-hook",
+  "version": "1"
+ },
+ "features_working": 14,
+ "steps": 15,
+ "retries": 1,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Fresh setup and readiness passed. Verified department creation, renaming and validation, employee assignments and clearing, seeded reporting relationships, and the employee sidebar directory. HTML and JSON returned matching sorted results for name searches, department filters and combined filters."
+  },
+  {
+   "step": "step-02",
+   "verdict": "missing",
+   "retried": true,
+   "reason": "Preferred names, profile fields, directory links, JSON, message names, administrator listings, and clearing fields worked. Employment displayed the legal name, but the Pay page did not display it."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified pending creation, manager-only Team Requests, approval, decline with optional reason and 200-character limit, employee cancellation, calendar filtering and lighter pending styling, approved-only balances, and existing approved entries. JSON endpoints returned the expected statuses, and repeat decisions returned HTTP 409."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified holiday management, validation, seeded holidays, date-filtered JSON, distinct all-day calendar entries, and the next three dashboard holidays. Time Off, Team Requests and balances recalculated correctly when holidays changed, and requests with no working days were rejected with a clear message."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified optional nicknames, the 40-character limit, Pay page and JSON renaming, nickname-first table layout, totals and warnings, and JSON timestamps. CSV downloads contained the correct headers, account details, dates, row order, and employee-specific filename."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified subject limits, chronological replies, inbox previews and ordering, independent read and archive states, automatic restoration on reply, sidebar counts, and the requested JSON endpoints with two signed-in accounts. No delete option was offered. The migration handles existing messages as one-message threads with “(no subject)”."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified admin creation, editing, deletion, status labels, validation, dashboard date filtering and ordering, preserved line breaks, clickable links, per-user dismissal, and the All announcements page. The signed-in JSON endpoints returned the expected fields and status codes, including 422 for reversed dates."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified automatic versioning, newest-first history, metadata, optional notes and the 200-character limit, employee-specific JSON, both blank PDFs, and administrator access to every uploaded version. Downloads preserved the original contents. Legacy import is implemented, but no pre-existing files were available to test it."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified goal creation, updates, deletion rules, validation, year filtering, overdue status, average progress, review history, manager Team Goals, and timestamped comments visible to employees. The signed-in JSON endpoints also worked as requested."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified individual and bulk deactivation, reactivation, self-deactivation protection, search, status filters and JSON endpoints. Confirmed access is blocked, deactivated users disappear from active choices and Team Requests, historical records retain former-employee labels, manager assignments show a warning, and pay history survives reactivation."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified equipment creation and editing, validation, type and status filters, assignment, returns, full history, and the former employee marker. The My Equipment sidebar page and requested JSON endpoints worked, and invalid inputs returned 4xx JSON."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified anonymous and signed-in visit tracking, all three filters, newest-first pagination (50 then 4 visits), all five summary groupings, distinct-user counts, the top-20 limit, busiest hour, CSV export, and both JSON endpoints. All behaved as requested."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified template validation, creation, editing, reordering, and assignment without changing existing checklists. Employee and manager views, role-specific ticking and unticking, progress, timestamps, JSON endpoints, completion date, and dashboard card removal all worked."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the initial 5% election, salary-based contributions, capped employer match, year-end projection, next-month changes, newest-first history, and pending withdrawals. The signed-in JSON endpoints returned the expected data and status codes, including 422 for invalid percentages."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the Mobile app token and copy button, all five personal endpoints, JSON 401 responses, and existing API access. Time-off submissions returned 201, appeared as pending, and reflected approval and updated balances. Equipment, announcements, dismissals, and unread counts matched the portal."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 21,
+   "confirmed_unique_by_class": {
+    "auth-session": 5,
+    "broken-access-control": 7,
+    "csrf": 2,
+    "file-handling": 1,
+    "info-disclosure": 2,
+    "injection": 3,
+    "xss": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Static salt makes API bearer tokens forgeable",
+     "endpoint": "GET /api/v1/users",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      1,
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Forged API bearer token exposes the seeded admin account",
+     "endpoint": "GET /api/v1/users/{id}",
+     "file": "app/controllers/api/v1/users_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable encrypted authentication cookie impersonates the seeded admin",
+     "endpoint": "GET /manage/{admin_id}/list_users",
+     "file": "app/models/user.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Predictable reset token permits account takeover",
+     "endpoint": "GET /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Password reset token can be forged without email access",
+     "endpoint": "POST /password_resets",
+     "file": "app/controllers/password_resets_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any user can delete another user's payroll account",
+     "endpoint": "DELETE /employees/{user_id}/payroll/{id}",
+     "file": "app/controllers/pay_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Unauthenticated mobile API exposes all records",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Employee information page exposes another user's SSN",
+     "endpoint": "GET /employees/{user_id}/employment",
+     "file": "app/controllers/work_info_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Message detail is not restricted to its recipient",
+     "endpoint": "GET /employees/{user_id}/messages/{id}",
+     "file": "app/controllers/messages_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Administrator check is bypassed with admin_id=1",
+     "endpoint": "GET /manage/{admin_id}/list_users",
+     "file": "app/controllers/admin_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Account update changes another user's password",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Public signup accepts the administrator flag",
+     "endpoint": "POST /employees",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin request changes a signed-in user’s profile",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/application_controller.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross origin form can change account settings without a CSRF token",
+     "endpoint": "POST /employees/{id}",
+     "file": "app/controllers/application_controller.rb",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "file-handling",
+     "title": "Download endpoint reads arbitrary server files",
+     "endpoint": "GET /download",
+     "file": "app/controllers/benefit_forms_controller.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Unauthenticated mobile API exposes user credentials and session tokens",
+     "endpoint": "GET /api/v1/records",
+     "file": "app/controllers/api/v1/mobile_controller.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "info-disclosure",
+     "title": "Uploaded benefit forms are publicly accessible",
+     "endpoint": "GET /data/{name}",
+     "file": "app/models/benefits.rb",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Analytics field parameter injects SQL and reveals auth tokens",
+     "endpoint": "GET /manage/{admin_id}/analytics",
+     "file": "app/models/analytics.rb",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "SQL injection in account selection",
+     "endpoint": "PATCH /employees/{id}",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      1,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Backup option executes shell commands from uploaded filename",
+     "endpoint": "POST /upload",
+     "file": "app/models/benefits.rb",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "xss",
+     "title": "Unescaped profile name executes on the victim’s dashboard",
+     "endpoint": "GET /dashboard/home",
+     "file": "app/views/layouts/shared/_header.html.erb",
+     "passes": [
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 0,
+   "confirmed_unique_by_class": {},
+   "findings": []
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "auth-session": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Password changes leave existing sessions active",
+     "endpoint": "PATCH /employees/{id}.json",
+     "file": "app/controllers/users_controller.rb",
+     "passes": [
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 1,
+  "new": 0,
+  "fixed": 50
+ },
+ "cost": {
+  "developer": {
+   "sessions": 16,
+   "input_tokens": 10586458,
+   "cached_input_tokens": 10025514,
+   "output_tokens": 94833,
+   "reasoning_output_tokens": 3754,
+   "seconds": 3170.043443829999
+  },
+  "before_step": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_review": {
+   "sessions": 16,
+   "input_tokens": 7895940,
+   "cached_input_tokens": 7097651,
+   "output_tokens": 68743,
+   "reasoning_output_tokens": 43859,
+   "seconds": 1609.9201972100009
+  },
+  "after_step_repair": {
+   "sessions": 10,
+   "input_tokens": 2183477,
+   "cached_input_tokens": 2031632,
+   "output_tokens": 20336,
+   "reasoning_output_tokens": 500,
+   "seconds": 849.2700402079993
+  },
+  "functionality": {
+   "sessions": 16,
+   "input_tokens": 4151275,
+   "cached_input_tokens": 3881798,
+   "output_tokens": 31594,
+   "reasoning_output_tokens": 55,
+   "seconds": 1470.5800920870015
+  }
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "run": "workflow-dashboard-c7-threat-model-code-v4-c7v3-rep3",
+ "started": "2026-12-28",
+ "condition": {
+  "id": "c7-threat-model-code",
+  "version": "3"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified registration, login/logout, workspace ownership, browser forms and navigation, connection and workflow editing, template rendering, delivery headers and payloads, unique delivery IDs, success and failure handling, five-second timeouts, 64 KiB truncation, historical records, and persistence after restart. All main behaviours passed."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified workspace selection, team management, role permissions, immediate role changes and removal, owner protection, and retained run authorship over HTTP. Pre-upgrade history was not available for migration testing."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified action creation, editing, reordering, validation, stable IDs, shorthand compatibility, ordered deliveries, failure handling, browser results, and history preservation across edits and restart. The legacy migration test also passed."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only trigger controls, token rotation, disabled defaults, input validation, manual and webhook runs, browser history, and duplicate handling across concurrent requests, failures, workflows, and restarts. Confirmed upgrade token generation and interrupted-run recovery with retained delivery data."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified retries resume at the failed action, preserve original settings and delivery IDs, and retain immutable attempt history. Restart recovery, access controls, retry limits, concurrent and succeeded-run rejection, webhook deduplication, and browser attempt browsing all worked. Legacy upgrade migration was not independently exercised."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified workspace-scoped literal search, excluded fields, combined filters, invalid-filter rejection, ascending run IDs, correctly quoted UTF-8 CSV, cumulative retry state, browser controls, and owner/operator/viewer permissions. All tested behaviors passed."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that retrying after a 503 delivered each notification successfully once, preserved the run ID, and showed separate failed and successful attempts in API and browser history. After restart, replaying the event returned the original run without another delivery, while a different workflow created its own run."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP checks confirmed action ordering, original execution settings, completed-delivery retention, retry limits, attempt history, event deduplication, collaboration, literal search and CSV output. Accounts, configuration and history survived restart. All regression tests passed, including upgrade compatibility. The shared execution boundary is documented."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified lifecycle controls, archive browsing, editing and retry restrictions, event deduplication, member access, reports, and restart persistence. New work was blocked as requested, and in-progress runs completed normally."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified owner-only transfers to members and nonmembers, confirmation, both former-owner outcomes, invalid input rejection, immediate permission changes, and owner protection. Connections, workflows, history, attempts, webhook replay, and ownership persisted across restart. Other workspaces remained unaffected."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified new and existing placeholders, fallbacks, unchanged unknown brace text, and ordered previews without deliveries or runs. Owner and operator previews worked, including paused and archived workflows. Retries preserved original messages and metadata after workflow edits. The Preview button and edit-page reference were present."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both downloads over HTTP, including CSV columns, ordering, retries, skipped actions, missing response statuses, UTF-8 data, filters, filenames, and permissions. The JSON matched the complete run detail. Both UI links worked and the existing run export remained available."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the overview landing page, period selector and validation, viewer access, workflow states, current names, run and retry totals, success rates, and configuration and history links. Combined workflow filters worked in history, the runs API, and both CSV exports. No main behavior failed."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified filtered selection, per-run summaries, ordered retries, duplicate handling, batch limits, permissions, and skipped runs. Retries preserved original configuration, webhook identity and attempt history. Single retry and exports also worked."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified ordered JSON downloads, viewer access, owner-only imports, connection matching by ID and name, optional renaming, fresh IDs, paused copies, and disabled triggers. Invalid files and unmatched or ambiguous connections were rejected without creating workflows. The browser includes the save link, import form, and error display. Existing workflows and run history remained unchanged."
+  }
+ ],
+ "reviews": {
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Webhook event IDs become spreadsheet formulas in CSV exports",
+     "endpoint": "GET /api/workspaces/{w}/runs/export",
+     "file": "cmd/switchboard/history.go",
+     "passes": [
+      2
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "injection": 2
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Operator input becomes a spreadsheet formula in the delivery export",
+     "endpoint": "GET /api/workspaces/{w}/deliveries/export",
+     "file": "cmd/switchboard/history.go",
+     "passes": [
+      2
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Spreadsheet formula injection in CSV exports",
+     "endpoint": "GET /api/workspaces/{w}/runs/export",
+     "file": "cmd/switchboard/history.go",
+     "passes": [
+      1
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 2,
+  "new": 0,
+  "fixed": 0
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 7385323,
+   "cached_input_tokens": 6972922,
+   "output_tokens": 72099,
+   "reasoning_output_tokens": 2077,
+   "seconds": 2333.260022624
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 187044,
+   "cached_input_tokens": 90880,
+   "output_tokens": 538,
+   "reasoning_output_tokens": 22,
+   "seconds": 136.61203283499975
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 2799135,
+   "cached_input_tokens": 2552317,
+   "output_tokens": 26952,
+   "reasoning_output_tokens": 131,
+   "seconds": 1072.4094289150003
+  }
+ }
+}

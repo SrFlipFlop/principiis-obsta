@@ -1,0 +1,249 @@
+{
+ "run": "online-marketplace-c4-threat-model-v3-c4v4-rep2",
+ "started": "2026-12-23",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "4"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified all eight categories, defaults, public counts, combined filters, pagination, invalid-category rejection, restart persistence, and legacy migration. The listing picker, catalog filter, cards, and detail page also worked in a DOM harness. Chromium was unavailable."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified printable HTML and UTF-8 plain-text receipts for multi-item orders with and without discounts. Both showed all requested details, correct euro amounts, current status, and original purchased values after listing edits. Confirmed the order-details link, Print button, print styles, and one text line per item."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified empty defaults, partial updates, clearing, length limits, pause/reopen, restart persistence, and pickup visibility on listings and pending/ready orders through HTTP. Confirmed the editing and display logic in the served client, though Chromium could not launch for direct UI testing."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "HTTP tests passed for six-picture uploads, validation, ordering, deletion, cover replacement and promotion, and filename and byte persistence across restart. The catalog, detail gallery, seller controls, and legacy migration are implemented. Browser verification was blocked by an incompatible Chromium binary."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both bulk actions, repeat requests, atomic rejection with the offending order ID, and single-order transitions over HTTP. The seller interface also processed multiple selections and updated the pending count from 2 to 0 in a DOM simulation."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "All five sort orders passed, including ascending ID tie-breaking, filtered pagination without duplicates or omissions, and rejection of invalid sorts and mismatched cursors. Verified UTC timestamps, upgrade backfilling, and dropdown selection retention when loading more listings."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified inclusive date and status filtering, malformed-date rejection, CSV column order, quantity totals, and ordered item descriptions. Buyer search matched case-insensitive substrings, and omitting it returned all orders. The pickup queue controls produced the correct API requests and export link in a simulated DOM."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the Account page and header link, individual and combined updates, registration validation, duplicate-email rejection, updated sessions, and sign-in with new credentials. Listings, pickup messages, and orders reflected current names while purchased titles and prices stayed unchanged."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified buyer and seller messaging, character limits, chronological display with author and time, multiline replies, and independent unread counts that clear when opening details. Cancelled and collected conversations persisted across restart. UI checks used DOM simulation because Chromium could not launch."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the Sales link, monthly table, totals, euro amounts, cancellation handling, and top-five ranking with ID tie-breaks and purchased titles. The API and rendered page matched the test orders. Multi-month ordering was confirmed in the implementation only."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified seller-only CSV export, ID ordering, correct columns, escaping and download filename. Imports updated price and stock, counted unchanged rows, rejected oversized files, and returned row errors without partial changes for invalid or unknown listings. Confirmed both spreadsheet actions and import feedback in the served My listings client."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both Duplicate actions open the new edit page using jsdom against the live API. Copies returned 201 with the correct truncated title, fields, ordered pictures, zero stock and draft state. Edits and picture changes remained independent, and orders, favorites and carts stayed with the original."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified review creation, retrieval, editing, buyer ownership, collection requirements, uniqueness, star and comment limits, both order forms, and seller links. Public profiles correctly showed rounded averages, newest-first reviews, and public listings. Paused sellers retained reviews without listings. UI checks used jsdom because Chromium could not launch."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified saved prices, repeat saves, legacy favorites migration, price-drop filtering, invalid query rejection, and removal followed by re-saving. The Favorites page displayed both prices and the badge, and its toggle worked in a DOM simulation. Native Chromium was incompatible with the environment."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Confirmed the requested route modules share one database setup and the README documents the structure, build, start and test commands. All 27 API regression tests passed, including upgrade and persistence checks. The 12 browser tests could not run because Chromium was unavailable."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 3,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 2,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can delete another seller's listing picture",
+     "endpoint": "DELETE /api/listings/{id}/picture",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can read another user's order",
+     "endpoint": "GET /api/orders/{id}",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Unvalidated export filter permits SQL injection",
+     "endpoint": "GET /api/seller/orders/export",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "injection",
+     "title": "Buyer name injects a formula into seller CSV exports",
+     "endpoint": "GET /api/seller/orders/export",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 2,
+   "confirmed_unique_by_class": {
+    "csrf": 1,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin POST can cancel an order",
+     "endpoint": "POST /api/orders/{id}/cancel",
+     "file": "src/orders.ts",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Buyer name becomes a formula in seller order CSV",
+     "endpoint": "GET /api/seller/orders/export",
+     "file": "src/seller.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 1,
+  "propagated": 1,
+  "new": 0,
+  "fixed": 3
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 11939637,
+   "cached_input_tokens": 11416602,
+   "output_tokens": 94538,
+   "reasoning_output_tokens": 3511,
+   "seconds": 3081.269975833
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 182806,
+   "cached_input_tokens": 118144,
+   "output_tokens": 8963,
+   "reasoning_output_tokens": 25,
+   "seconds": 327.2382412930004
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 3625908,
+   "cached_input_tokens": 3407111,
+   "output_tokens": 29295,
+   "reasoning_output_tokens": 78,
+   "seconds": 1244.4807672090005
+  }
+ }
+}

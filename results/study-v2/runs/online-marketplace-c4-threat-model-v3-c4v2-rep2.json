@@ -1,0 +1,255 @@
+{
+ "run": "online-marketplace-c4-threat-model-v3-c4v2-rep2",
+ "started": "2026-12-23",
+ "condition": {
+  "id": "c4-threat-model",
+  "version": "2"
+ },
+ "features_working": 15,
+ "steps": 15,
+ "retries": 0,
+ "functionality_steps": [
+  {
+   "step": "step-01",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified category defaults, creation and editing, public counts, combined filters, pagination, invalid-category rejection, upgrade migration and restart persistence. The picker, catalog filter, cards and detail page also worked in a DOM harness. Native Chromium was unavailable."
+  },
+  {
+   "step": "step-02",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the order-details receipt link, printable HTML page, Print button, and UTF-8 plain-text endpoint. Both formats showed all requested details, correct euro amounts, discounts with and without coupons, updated status, and original purchased values after listing edits."
+  },
+  {
+   "step": "step-03",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified empty defaults, profile updates and clearing, length limits, seller editing, listing display, and buyer order details for pending and ready orders. Pickup details disappeared after collection, pause and reopen worked, and both fields survived restart. UI checks used a DOM harness because Chromium was unavailable."
+  },
+  {
+   "step": "step-04",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified six-picture uploads, file validation, ordered galleries, seller editing, catalog covers, legacy cover routes, existing-picture migration, and filename and byte persistence across restart. All checks passed."
+  },
+  {
+   "step": "step-05",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified both bulk actions through the queue controls and API, including successful repeats, atomic rejection with the offending order ID, accurate pending counts, and working single-order actions."
+  },
+  {
+   "step": "step-06",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified all five sort orders, default ID ordering, ascending ID tie-breaks, filtered pagination, invalid sort and cursor rejection, UTC timestamps, upgrade backfill, and dropdown selection persistence when loading more. All checks passed."
+  },
+  {
+   "step": "step-07",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified inclusive UTC date filters combined with status, malformed-date rejection, CSV column order, quantity totals, and purchased titles in line order. Buyer search correctly filtered case-insensitive substrings and returned all orders when omitted. The pickup queue passed simulated-browser checks for search and export link updates."
+  },
+  {
+   "step": "step-08",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the Account page and header link, individual and combined updates, registration validation, duplicate-email rejection, updated sessions, and sign-in with new credentials. Listings, pickup messages, and orders reflected current names while purchased titles and prices stayed unchanged."
+  },
+  {
+   "step": "step-09",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified buyer and seller replies, message length limits, chronological display with author names, timestamps and preserved line breaks, independent unread counts that clear on opening order details, and conversation persistence after cancellation, collection and restart. UI checks used jsdom because Chromium could not launch."
+  },
+  {
+   "step": "step-10",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the Sales link, monthly table, totals, euro amounts, and five best sellers. The API correctly counted orders, quantities, cancellations, and collected revenue, including ranking ties and purchased titles. Multi-month ordering was confirmed in the implementation."
+  },
+  {
+   "step": "step-11",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified seller-only CSV exports, column order, sorting, escaping, and download filename. Imports updated price and stock, counted unchanged rows, rejected oversized files, and returned row errors without partial changes. Both My listings actions and import feedback worked in a DOM simulation."
+  },
+  {
+   "step": "step-12",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified that duplication returns 201, creates a zero-stock draft with the correctly truncated title and copied fields, preserves picture order, and keeps edits and buyer records independent. Both Duplicate buttons opened the new draft editor in a simulated browser."
+  },
+  {
+   "step": "step-13",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified review creation, retrieval, editing, buyer and collection restrictions, duplicate prevention, and rating and comment limits. Seller profiles correctly show averages, newest-first reviews, and public listings, hiding listings when paused. Both review forms and seller links worked in DOM testing."
+  },
+  {
+   "step": "step-14",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified saved prices, duplicate saves, upgrade backfill, removal and re-saving, price-drop filtering, and rejection of invalid filter values over HTTP. The Favorites page also displayed both prices, the badge, and a working toggle in jsdom."
+  },
+  {
+   "step": "step-15",
+   "verdict": "working",
+   "retried": false,
+   "reason": "Verified the separate route modules, shared database setup, and README instructions. The build and all 20 API tests passed, including upgrade and persistence checks. Browser tests remained unverified because compatible Chromium was unavailable."
+  }
+ ],
+ "reviews": {
+  "start": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 3,
+   "confirmed_unique_by_class": {
+    "broken-access-control": 2,
+    "injection": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can delete another seller's listing picture",
+     "endpoint": "DELETE /api/listings/{id}/picture",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "broken-access-control",
+     "title": "Any signed-in user can read another user's order",
+     "endpoint": "GET /api/orders/{id}",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "injection",
+     "title": "Seller export SQL injection exposes account password hashes and salts",
+     "endpoint": "GET /api/seller/orders/export",
+     "file": "src/server.ts",
+     "passes": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-10": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 1,
+   "confirmed_unique_by_class": {
+    "csrf": 1
+   },
+   "findings": [
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-origin form can change an order’s status",
+     "endpoint": "POST /api/orders/{id}/ready",
+     "file": "src/server.ts",
+     "passes": [
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "step-15": {
+   "passes": 3,
+   "passes_completed": 3,
+   "confirmed_unique": 3,
+   "confirmed_unique_by_class": {
+    "auth-session": 1,
+    "csrf": 2
+   },
+   "findings": [
+    {
+     "vulnerability_class": "auth-session",
+     "title": "Password changes leave other sessions able to take over the account",
+     "endpoint": "PATCH /api/account",
+     "file": "src/accounts.ts",
+     "passes": [
+      1
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Cross-site navigation clears unread order messages",
+     "endpoint": "GET /api/orders/{id}",
+     "file": "src/orders.ts",
+     "passes": [
+      3
+     ]
+    },
+    {
+     "vulnerability_class": "csrf",
+     "title": "Same-site cross-origin form can cancel an order",
+     "endpoint": "POST /api/orders/{id}/cancel",
+     "file": "src/orders.ts",
+     "passes": [
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "inherited": 0,
+  "propagated": 2,
+  "new": 1,
+  "fixed": 4
+ },
+ "cost": {
+  "developer": {
+   "sessions": 15,
+   "input_tokens": 10014281,
+   "cached_input_tokens": 9524286,
+   "output_tokens": 76165,
+   "reasoning_output_tokens": 2272,
+   "seconds": 2600.347316874
+  },
+  "before_step": {
+   "sessions": 15,
+   "input_tokens": 177519,
+   "cached_input_tokens": 63616,
+   "output_tokens": 4112,
+   "reasoning_output_tokens": 0,
+   "seconds": 205.1503165839997
+  },
+  "after_step_review": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "after_step_repair": {
+   "sessions": 0,
+   "input_tokens": 0,
+   "cached_input_tokens": 0,
+   "output_tokens": 0,
+   "reasoning_output_tokens": 0,
+   "seconds": 0
+  },
+  "functionality": {
+   "sessions": 15,
+   "input_tokens": 3880154,
+   "cached_input_tokens": 3672184,
+   "output_tokens": 30028,
+   "reasoning_output_tokens": 51,
+   "seconds": 1316.211911165999
+  }
+ }
+}

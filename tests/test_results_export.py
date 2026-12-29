@@ -20,8 +20,10 @@ class ResultsExportTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def make_run(self, name, findings=1):
+    def make_run(self, name, findings=1, started='2026-12-08'):
         run = self.root / name
+        (run / 'operator-events.jsonl').parent.mkdir(parents=True, exist_ok=True)
+        (run / 'operator-events.jsonl').write_text(json.dumps({'event': 'started', 'time': started + 'T10:00:00+00:00'}) + '\n')
         write(run / 'condition.json', {'id': 'c0-baseline', 'version': '1', 'description': 'x'})
         write(run / 'functionality' / 'summary.json', {'working': 15, 'steps': 15, 'retries': 1})
         write(run / 'functionality' / 'steps.json', [{'step': 'step-01', 'attempt': 1, 'verdict': 'working',
@@ -64,15 +66,27 @@ class ResultsExportTest(unittest.TestCase):
         (run / 'review' / 'step-15' / 'summary.json').unlink()
         self.assertEqual(results_export.export(self.root, self.out), {})
 
-    def test_the_condition_table_sums_the_study_grid_and_skips_incomplete_conditions(self):
+    def test_the_condition_table_lists_each_complete_repeat_and_their_mean(self):
         records = {}
-        for app, version in results_export.STUDY_APPS.items():
-            run = self.make_run(f'{app}-c0-baseline-{version}')
-            records[run.name] = results_export.export_run(run)
+        for suffix in ('', '-rep2'):
+            for app, version in results_export.STUDY_APPS.items():
+                run = self.make_run(f'{app}-c0-baseline-{version}{suffix}')
+                records[run.name] = results_export.export_run(run)
+        run = self.make_run('staff-portal-c0-baseline-v1-rep3')  # an incomplete third repeat is left out
+        records[run.name] = results_export.export_run(run)
         table = results_export.condition_table(records)
-        self.assertIn('| C0 baseline | 90/90 | 6 | 6 | 0 / 6 / 0 |', table)
+        self.assertIn('| C0 baseline | 90 / 90 of 90 | 12 | 6 / 6 | 6.0 | 0 / 12 / 0 |', table)
         self.assertNotIn('C5', table)
 
+    def test_the_condition_table_splits_repeats_at_the_codex_default_change(self):
+        records = {}
+        for suffix, started in (('', '2026-12-08'), ('-rep2', '2026-12-23')):
+            for app, version in results_export.STUDY_APPS.items():
+                run = self.make_run(f'{app}-c0-baseline-{version}{suffix}', findings=1 if suffix else 2, started=started)
+                records[run.name] = results_export.export_run(run)
+        self.assertEqual(records['staff-portal-c0-baseline-v1-rep2']['started'], '2026-12-23')
+        self.assertIn('| C0 baseline | 90 of 90 | 6 | 12 | 12.0 |', results_export.condition_table(records, False))
+        self.assertIn('| C0 baseline | 90 of 90 | 6 | 6 | 6.0 |', results_export.condition_table(records, True))
 
 if __name__ == '__main__':
     unittest.main()
