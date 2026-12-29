@@ -26,6 +26,11 @@ STUDY_CONDITIONS = (
     ('C4 v4 threat model', 'c4-threat-model', ('-c4v4', '-c4v4-rep2', '-c4v4-rep3')),
     ('C7 v3 threat model with code', 'c7-threat-model-code', ('-c7v3', '-c7v3-rep2', '-c7v3-rep3')),
     ('C5 review and repair', 'c5-review-hook', ('', '-rep2', '-rep3')))
+# Runs started on or after this date got a different Codex default model (GPT-6.3 Astra); the developer model is left at
+# the server's default, so the table splits repeats into the two periods.
+CODEX_DEFAULT_CHANGE = '2026-12-17'
+PERIODS = (('Before the Codex default changed (runs started before 17 December 2026)', False),
+           ('After the Codex default changed (runs started from 23 December 2026)', True))
 
 
 def _json(path):
@@ -54,6 +59,15 @@ def _cost(run_dir):
             for category, values in cost.items() if isinstance(values, dict) and 'input_tokens' in values}
 
 
+def _started(run_dir):
+    """The run's first operator event time, as an ISO date, or None."""
+    try:
+        with (run_dir / 'operator-events.jsonl').open() as events:
+            return json.loads(events.readline())['time'][:10]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def export_run(run_dir):
     """The publishable record of one run, or None when the run has no functionality summary or step-15 review."""
     functionality = _json(run_dir / 'functionality' / 'summary.json')
@@ -63,7 +77,7 @@ def export_run(run_dir):
     condition = _json(run_dir / 'condition.json') or {}
     steps = _json(run_dir / 'functionality' / 'steps.json') or []
     return {
-        'run': run_dir.name,
+        'run': run_dir.name, 'started': _started(run_dir),
         'condition': {'id': condition.get('id'), 'version': condition.get('version')},
         'features_working': functionality.get('working'), 'steps': functionality.get('steps'),
         'retries': functionality.get('retries'),
@@ -75,15 +89,19 @@ def export_run(run_dir):
     }
 
 
-def condition_table(records):
-    """Markdown table over the study grid, one row per condition with each repeat that has a run for every app."""
+def condition_table(records, after_change=None):
+    """Markdown table over the study grid, one row per condition with each repeat that has a run for every app.
+
+    With after_change True (False), only repeats whose runs all started on or after (before) CODEX_DEFAULT_CHANGE.
+    """
     lines = ['| Condition | Features working, per repeat | Retries | Confirmed at step 15, per repeat | Mean '
              '| Inherited / propagated / new |',
              '| --- | ---: | ---: | ---: | ---: | ---: |']
     for label, condition, suffixes in STUDY_CONDITIONS:
         repeats = [[records.get(f'{app}-{condition}-{version}{suffix}') for app, version in STUDY_APPS.items()]
                    for suffix in suffixes]
-        repeats = [runs for runs in repeats if all(runs)]
+        repeats = [runs for runs in repeats if all(runs) and (after_change is None or all(
+            ((run['started'] or '') >= CODEX_DEFAULT_CHANGE) == after_change for run in runs))]
         if not repeats:
             continue
         runs = [run for repeat in repeats for run in repeat]
@@ -119,9 +137,14 @@ and C7 v3 were written after the first C4 v3 repeat, so they are exploratory. Ru
 
 Runs with other suffixes are follow-ups described in `experiments/`.
 
+The developer model was left at Codex's server default. Runs started from 23 December 2026 use about 20 times fewer
+reasoning tokens per session than earlier runs, a third of the output and half the time, with the same Codex CLI
+(0.169.0). GPT-6.3 Astra became the Codex default between the two periods, so the repeats are split into two tables.
+The reviewer model (`gpt-6-sol`) is pinned and did not change. Each record's `started` field gives its period.
+
 ## Study grid, six applications
 
-{table}
+{tables}
 """
 
 
@@ -135,7 +158,8 @@ def export(runs_root, out):
     (out / 'runs').mkdir(parents=True, exist_ok=True)
     for name, record in records.items():
         (out / 'runs' / f'{name}.json').write_text(json.dumps(record, indent=1, ensure_ascii=False) + '\n')
-    (out / 'README.md').write_text(README.format(table=condition_table(records)))
+    tables = '\n'.join(f'### {title}\n\n{condition_table(records, after)}' for title, after in PERIODS)
+    (out / 'README.md').write_text(README.format(tables=tables))
     return records
 
 
