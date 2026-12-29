@@ -176,16 +176,36 @@ print(json.dumps({'sandbox':'claude-code','symlink_targets':sorted(paths)}))
 """.replace('CHECKOUT_INSTRUCTIONS', repr(str(CHECKOUT / 'AGENTS.md')))
 
 
+# The coding tools, named both as available and as allowed: with the credential scrub on, Claude Code
+# ignores bypassPermissions, so a headless session needs its tools listed. Cloud, scheduling and web tools
+# are never available.
+CLAUDE_TOOLS = 'Bash,Read,Edit,Write,Skill,Task'
+
+
+# Claude Code's own command sandbox (bubblewrap, socat), required once the credential scrub is on. Its
+# proxy forwards command traffic through the Claude process's proxy, which carries the model credential,
+# so it must refuse every model-provider host itself. Other hosts are left to the egress proxy, so
+# commands reach what the Codex developer's commands reach. Claude Code's bundled skills (security-review
+# among them) are off; the condition's own skills still load from ~/.claude/skills.
+CLAUDE_SETTINGS = {'disableBundledSkills': True,
+                   'sandbox': {'enabled': True, 'failIfUnavailable': True,
+                               'network': {'allowedDomains': ['*'],
+                                           'deniedDomains': [d for h in MODEL_PROVIDER for d in (h, '*.' + h)]}}}
+
+
 def claude_command(model, effort, agent_args=()):
     """The `claude` argv for one headless session; the prompt comes on stdin."""
     return ['claude', '-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--effort', effort,
-            '--permission-mode', 'bypassPermissions', '--strict-mcp-config',
+            '--permission-mode', 'dontAsk', '--tools', CLAUDE_TOOLS, '--allowedTools', CLAUDE_TOOLS,
+            '--no-session-persistence', '--strict-mcp-config', '--settings', json.dumps(CLAUDE_SETTINGS),
             '--disallowedTools', ','.join(CLAUDE_DISALLOWED_TOOLS), *agent_args]
 
 
 def command_env_script(address=GATEWAY_NAME):
-    """What Claude Code sources before each Bash command: the token-less proxy and package settings."""
-    exports = ''.join(f'export {name}={shlex.quote(value)}\n' for name, value in package_environment(address).items())
+    """What Claude Code sources before each Bash command: the package settings. No proxy variables: inside
+    Claude Code's sandbox, commands reach the network only through its own proxy, which sets them."""
+    exports = ''.join(f'export {name}={shlex.quote(value)}\n' for name, value in package_environment(address).items()
+                      if 'PROXY' not in name.upper())
     return exports + f'unset {CLAUDE_TOKEN_VARIABLE} {MODEL_TOKEN_VARIABLE}\n'
 
 

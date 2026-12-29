@@ -1014,13 +1014,24 @@ class ClaudeCodeDeveloperTests(unittest.TestCase):
             self.assertNotIn('/run/subscription-auth.json', repr(argv))
             claude = argv[argv.index('claude'):]
             for flag in (['--model', 'claude-fixture-1'], ['--effort', 'medium'], ['--disallowedTools', 'WebSearch,WebFetch'],
-                         ['--permission-mode', 'bypassPermissions'], ['--json-schema', '{}']):
+                         ['--permission-mode', 'dontAsk'], ['--json-schema', '{}'],
+                         ['--tools', 'Bash,Read,Edit,Write,Skill,Task'], ['--allowedTools', 'Bash,Read,Edit,Write,Skill,Task']):
                 self.assertIn(flag, [claude[i:i + 2] for i in range(len(claude))])
             self.assertIn('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1', argv)
+            self.assertIn('--no-session-persistence', claude)
             self.assertTrue(any('dst=/home/developer/.claude/skills,readonly' in v for v in argv))
             command_env = next(v for v in argv if v.startswith('PO_COMMAND_ENV='))
-            self.assertIn('HTTPS_PROXY=http://egress-proxy:3128', command_env)
+            # Commands use Claude Code's own sandbox proxy, so no proxy variable may override it.
+            self.assertNotIn('PROXY', command_env.replace('unset', ''))
+            self.assertIn('PIP_INDEX_URL=http://egress-proxy:3128/pypi/simple/', command_env)
             self.assertNotIn('@', command_env)
+            settings = json.loads(claude[claude.index('--settings') + 1])
+            self.assertTrue(settings['disableBundledSkills'])
+            sandbox = settings['sandbox']
+            self.assertTrue(sandbox['enabled'] and sandbox['failIfUnavailable'])
+            # The sandbox proxy forwards with the Claude process's credentialed proxy: model hosts must be denied.
+            for host in ('anthropic.com', '*.anthropic.com', 'claude.ai', 'chatgpt.com', '*.openai.com'):
+                self.assertIn(host, sandbox['network']['deniedDomains'])
 
     def test_a_codex_developer_block_pins_only_the_developer_model_and_effort(self):
         with temporary_directory() as directory:

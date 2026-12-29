@@ -15,6 +15,8 @@ ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 ARG CLAUDE_CODE_VERSION=2.1.358
 USER root
+# socat: Claude Code's Linux command sandbox (with the image's bubblewrap) needs it.
+RUN apt-get update && apt-get install -y --no-install-recommends socat && rm -rf /var/lib/apt/lists/*
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && npm cache clean --force \
     && claude --version | grep -q "^${CLAUDE_CODE_VERSION} (Claude Code)"
