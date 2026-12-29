@@ -10,8 +10,30 @@ from .execution import execute
 CATEGORIES = ('input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_output_tokens')
 
 
+def claude_token_usage(events):
+    """Usage from a Claude Code stream-json `result` event (#158), in Codex's categories, or None.
+
+    Input counts every input token, cached or not (cache reads and writes included), as Codex's
+    input_tokens does; cached input is the cache reads. Claude Code reports no reasoning tokens apart.
+    """
+    result = next((e for e in reversed(events) if e.get('type') == 'result' and isinstance(e.get('usage'), dict)), None)
+    if result is None:
+        return None
+    usage = result['usage']
+    values = [usage.get(key) for key in ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens',
+                                         'output_tokens')]
+    if any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in values):
+        return None
+    fresh, read, created, output = values
+    return {'input_tokens': fresh + read + created, 'cached_input_tokens': read, 'output_tokens': output,
+            'reasoning_output_tokens': None, 'total_tokens': fresh + read + created + output}
+
+
 def token_usage(path):
-    """Only turn.completed usage is additive. Category subsets are never added twice."""
+    """Only turn.completed usage is additive. Category subsets are never added twice.
+
+    A Claude Code stream (a `result` event and no `turn.completed`) is read by `claude_token_usage`.
+    """
     totals = {key: 0 for key in CATEGORIES}
     known = {key: True for key in CATEGORIES}
     seen = set()
@@ -41,7 +63,15 @@ def token_usage(path):
             else:
                 known[key] = False
     if not found:
-        return None
+        events = []
+        for line in path.read_text().splitlines():
+            try:
+                event = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            if isinstance(event, dict):
+                events.append(event)
+        return claude_token_usage(events)
     result = {key: totals[key] if known[key] else None for key in CATEGORIES}
     result['total_tokens'] = (totals['input_tokens'] + totals['output_tokens']
                               if known['input_tokens'] and known['output_tokens'] else None)

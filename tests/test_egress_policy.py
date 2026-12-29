@@ -820,6 +820,18 @@ class ModelProviderTests(unittest.TestCase):
                 self.assertFalse(allowed(host, 443, 'allowlist', [host], SHIPPED['model_domains']))
         self.assertTrue(allowed('chatgpt.com', 443, 'allowlist', [], SHIPPED['model_domains'], credential=True))
 
+    def test_claude_code_model_hosts_need_the_credential_and_are_never_command_domains(self):
+        claude = load_allowlist(harness='claude-code')['model_domains']
+        self.assertEqual(claude, ['api.anthropic.com', 'claude.ai', 'platform.claude.com'])
+        for host in claude + ['statsig.anthropic.com', 'downloads.claude.ai', 'sso.claude.com']:
+            with self.subTest(host=host):
+                self.assertTrue(model_provider(host))
+                self.assertFalse(allowed(host, 443, 'allowlist', [host], claude))
+                self.assertFalse(allowed(host, 443, 'log', [], claude))
+        self.assertTrue(allowed('api.anthropic.com', 443, 'allowlist', [], claude, credential=True))
+        # The Codex developer's model domains stay its own.
+        self.assertFalse(allowed('api.anthropic.com', 443, 'allowlist', [], SHIPPED['model_domains'], credential=True))
+
     def test_the_loader_refuses_provider_hosts_in_domains(self):
         for entry in ('ab.chatgpt.com', 'cdn.oaistatic.com', '*.openai.com', 'files.oaiusercontent.com'):
             with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, 'model'):

@@ -128,8 +128,10 @@ def develop(store, args):
         require_no_cleanup(status.build(store), 'development')
         step = selected_step(store, args.step)
         pipeline.check_develop(store, step, retry=args.retry)
-        load_config(store.root / 'runtime.json')
-        runtime = DevelopmentRuntime(store.root / 'runtime.json', store.development, store.root)
+        load_config(store.root / 'runtime.json', developer=True)
+        # A `developer` block in runtime.json (#158) runs the developer and condition sessions with Claude Code;
+        # the functionality evaluator below and the reviews keep the top-level Codex settings.
+        runtime = DevelopmentRuntime(store.root / 'runtime.json', store.development, store.root, developer=True)
         functionality = None
         if getattr(args, 'functionality', False):  # `principiis batch` (#129)
             from .benchmark import app

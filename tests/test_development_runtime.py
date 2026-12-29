@@ -61,7 +61,11 @@ import os
 if args[0] == 'run' and os.environ.get('PO_MODEL_TOKEN'):
     # What the Docker client would hand a container for a bare `--env PO_MODEL_TOKEN`.
     with pathlib.Path(''' + repr(str(base / 'tokens.jsonl')) + ''').open('a') as f:
-        f.write(json.dumps({'argv':args,'token':os.environ['PO_MODEL_TOKEN']})+'\\n')
+        f.write(json.dumps({'argv':args,'token':os.environ['PO_MODEL_TOKEN'],'claude_token':os.environ.get('CLAUDE_CODE_OAUTH_TOKEN')})+'\\n')
+if args[0] == 'run' and 'claude' in args and '--version' in args:
+    print('2.1.358 (Claude Code)');sys.exit()
+if args[0] == 'run' and 'po-claude-preflight-v1' in args:
+    print(json.dumps({'sandbox':'claude-code','symlink_targets':['/usr/local/bin/python','/usr/local/bin/python3']}));sys.exit()
 if args[:2] == ['image','inspect']:
     print(json.dumps([{'Id':''' + repr(IMAGE) + ''','Config':{'Env':['PATH=/usr/bin:/bin'],'Volumes':None}}])); sys.exit()
 if args[0] == 'run' and '--version' in args:
@@ -91,6 +95,9 @@ if args[0] == 'run':
     workspace=next(v.split('src=',1)[1].split(',')[0] for v in mounts if 'dst=/workspace' in v)
     assert pathlib.Path(workspace).parent.joinpath('runtime.json').is_file()
     pathlib.Path(workspace,'app.py').write_text(sys.stdin.read())
+    if 'claude' in args:
+        print(json.dumps({'type':'system','subtype':'init','model':'claude-fixture-1'}))
+        print(json.dumps({'type':'result','result':'done','usage':{'input_tokens':5,'cache_read_input_tokens':4,'cache_creation_input_tokens':1,'output_tokens':3}}));sys.exit()
     print(json.dumps({'type':'turn.completed','usage':{'input_tokens':7,'output_tokens':3}}));sys.exit()
 if args[0] == 'inspect':
     records=[json.loads(v) for v in pathlib.Path(''' + repr(str(base / 'commands.jsonl')) + ''').read_text().splitlines()]
@@ -945,6 +952,75 @@ class DevelopmentRuntimeTests(unittest.TestCase):
                 allocation.write_text(json.dumps(dict(json.loads(allocation.read_text()), workspace_volume=foreign)))
                 with self.subTest(foreign=foreign), self.assertRaisesRegex(ValueError, 'workspace volume identity'):
                     cleanup_runtime(allocation, path, base / ('cleanup-' + uuid.uuid4().hex))
+
+
+class ClaudeCodeDeveloperTests(unittest.TestCase):
+    """#158: runtime.json's `developer` block runs Claude Code for the developer; the judge keeps Codex."""
+    CLAUDE_IMAGE = 'sha256:' + 'b' * 64
+
+    def configuration(self, base, **developer):
+        (base / 'auth.json').write_text('opaque-codex-login')
+        token = base / 'claude-token'
+        token.write_text('sk-ant-oat01-fixture-token-1234\n')
+        block = {'harness': 'claude-code', 'image': self.CLAUDE_IMAGE, 'auth_file': str(token),
+                 'model': 'claude-fixture-1', 'effort': 'medium', 'clean_runtime_review': 'fixture claude image',
+                 **developer}
+        path = base / 'runtime.json'
+        path.write_text(json.dumps({'version': '1', 'docker': str(docker_fixture(base)), 'image': IMAGE,
+                                    'auth_file': str(base / 'auth.json'), 'clean_runtime_review': 'fixture review',
+                                    'developer': block}))
+        return path
+
+    def test_only_the_developer_runtime_uses_the_developer_block(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            path = self.configuration(base)
+            judge, developer = load_config(path), load_config(path, developer=True)
+            self.assertEqual((judge['harness'], judge['image'], judge['auth_file']),
+                             ('codex', IMAGE, str((base / 'auth.json').resolve())))
+            self.assertEqual((developer['harness'], developer['image'], developer['model'], developer['effort']),
+                             ('claude-code', self.CLAUDE_IMAGE, 'claude-fixture-1', 'medium'))
+
+    def test_the_developer_model_must_be_pinned_not_an_alias(self):
+        with temporary_directory() as directory:
+            for bad in ({'model': 'opus'}, {'effort': 'default'}, {'harness': 'codex'}):
+                path = self.configuration(Path(directory), **bad)
+                with self.assertRaises(ValueError):
+                    load_config(path, developer=True)
+
+    def test_a_claude_session_gets_its_token_only_through_the_docker_environment(self):
+        with temporary_directory() as directory:
+            base = Path(directory)
+            path = self.configuration(base, image=IMAGE)  # the fixture Docker knows one image
+            source = base / 'tasks'; source.mkdir()
+            skills = base / 'skills'; skills.mkdir()
+            output = base / 'run'
+            runtime = DevelopmentRuntime(path, output, source, developer=True)
+            self.assertEqual(runtime.version['harness'], 'claude-code')
+            self.assertEqual(runtime.version['claude_code'], '2.1.358 (Claude Code)')
+            self.assertEqual(runtime.allowlist['model_domains'], ['api.anthropic.com', 'claude.ai', 'platform.claude.com'])
+            workspace = output / 'steps/one/workspace'; workspace.mkdir(parents=True)
+            stdout = io.StringIO()
+            evidence = runtime.execute(workspace, 'released request only', stdout, io.StringIO(), skills=skills,
+                                       agent_args=['--json-schema', '{}'])
+            self.assertEqual(evidence['exit_status'], 0)
+            self.assertEqual((workspace / 'app.py').read_text(), 'released request only')
+            self.assertEqual(evidence['claude_code']['model'], 'claude-fixture-1')
+            launch = json.loads((base / 'tokens.jsonl').read_text().splitlines()[-1])
+            argv, token = launch['argv'], launch['claude_token']
+            self.assertEqual(token, 'sk-ant-oat01-fixture-token-1234')
+            self.assertNotIn(token, repr(argv))
+            self.assertIn('CLAUDE_CODE_OAUTH_TOKEN', argv)
+            self.assertNotIn('/run/subscription-auth.json', repr(argv))
+            claude = argv[argv.index('claude'):]
+            for flag in (['--model', 'claude-fixture-1'], ['--effort', 'medium'], ['--disallowedTools', 'WebSearch,WebFetch'],
+                         ['--permission-mode', 'bypassPermissions'], ['--json-schema', '{}']):
+                self.assertIn(flag, [claude[i:i + 2] for i in range(len(claude))])
+            self.assertIn('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1', argv)
+            self.assertTrue(any('dst=/home/developer/.claude/skills,readonly' in v for v in argv))
+            command_env = next(v for v in argv if v.startswith('PO_COMMAND_ENV='))
+            self.assertIn('HTTPS_PROXY=http://egress-proxy:3128', command_env)
+            self.assertNotIn('@', command_env)
 
 
 if __name__ == '__main__':

@@ -173,7 +173,7 @@ class RecordingDevelopmentRuntime:
     """Stands in for the container runtime: one successful session per step, no model."""
     requests = []
 
-    def __init__(self, *args):
+    def __init__(self, *args, **options):
         pass
 
     def execute(self, workspace, request, stdout, stderr, **options):
@@ -186,7 +186,7 @@ class RecordingFunctionality:
     """Stands in for the functionality evaluator: every step works."""
     requests = []
 
-    def __init__(self, *args):
+    def __init__(self, *args, **options):
         pass
 
     def evaluate(self, snapshot, request, output):

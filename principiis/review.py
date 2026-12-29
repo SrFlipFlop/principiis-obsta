@@ -133,12 +133,17 @@ def codex_session(runtime, workspace, prompt, directory, **options):
 
 
 def final_message(stdout):
-    """The last agent message in a `codex exec --json` event stream."""
+    """The last agent message in a `codex exec --json` event stream, or a Claude Code stream-json result (#158):
+    its structured output as JSON when a schema was given, else its result text."""
     message = ''
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
         except ValueError:
+            continue
+        if isinstance(event, dict) and event.get('type') == 'result' and not event.get('is_error'):
+            structured = event.get('structured_output')
+            message = json.dumps(structured) if structured is not None else event.get('result') or ''
             continue
         item = event.get('item') if isinstance(event, dict) and event.get('type') == 'item.completed' else None
         if isinstance(item, dict) and item.get('type') == 'agent_message':
