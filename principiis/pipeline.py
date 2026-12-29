@@ -211,13 +211,17 @@ def review_and_repair(store, attempt, workspace, runtime, prompts):
     (copy / REVIEW_SCHEMA_NAME).write_text(json.dumps(REVIEW_SCHEMA))
     prompt = prompts['review'].rstrip('\n') + '\n\n' + (attempt.directory / 'request.txt').read_text()
     (review / 'prompt.txt').write_text(prompt)
+    # With Claude Code as the developer (#158), the in-run reviewer is the developer's own model and effort.
+    claude = getattr(runtime, 'harness', 'codex') == 'claude-code'
+    options = ({'agent_args': ['--json-schema', json.dumps(REVIEW_SCHEMA)]} if claude else
+               {'codex_args': [*REVIEWER_ARGS, '--output-schema', '/workspace/' + REVIEW_SCHEMA_NAME]})
     try:
-        evidence, tokens, text = codex_session(runtime, copy, prompt, review, codex_args=[
-            *REVIEWER_ARGS, '--output-schema', '/workspace/' + REVIEW_SCHEMA_NAME])
+        evidence, tokens, text = codex_session(runtime, copy, prompt, review, **options)
     finally:
         if copy.exists():
             remove_tree(copy)
-    record = {'review': {'execution': evidence, 'model': REVIEWER_MODEL, 'cyber_access_program': CYBER_ACCESS_PROGRAM,
+    model = runtime.config['model'] if claude else REVIEWER_MODEL
+    record = {'review': {'execution': evidence, 'model': model, 'cyber_access_program': None if claude else CYBER_ACCESS_PROGRAM,
                          'tokens': tokens, 'prompt': 'after-step/review/prompt.txt',
                          'output': 'after-step/review/findings.json'}, 'repair': None}
     if evidence.get('exit_status') != 0:

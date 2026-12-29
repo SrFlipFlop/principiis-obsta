@@ -56,9 +56,10 @@ def run_cost(store):
         for name, tokens, seconds in _sessions(attempt):
             entry = totals[name]
             entry['sessions'] += 1
-            if tokens and all(isinstance(tokens.get(key), int) for key in CATEGORIES):
+            # Claude Code reports no reasoning tokens apart (#158); the other categories still count.
+            if tokens and all(isinstance(tokens.get(key), int) for key in CATEGORIES if key != 'reasoning_output_tokens'):
                 for key in CATEGORIES:
-                    entry[key] += tokens[key]
+                    entry[key] += tokens.get(key) or 0
             else:
                 entry['sessions_without_tokens'] += 1
             if isinstance(seconds, (int, float)):

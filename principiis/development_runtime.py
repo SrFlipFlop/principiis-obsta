@@ -1,10 +1,11 @@
-"""Ordinary subscription Codex in a separately prepared, disposable Docker runtime."""
+"""Ordinary subscription Codex, or Claude Code as the developer (#158), in a separately prepared, disposable Docker runtime."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import subprocess
@@ -135,6 +136,69 @@ for attempt in (lambda: os.listdir(home), lambda: open(os.path.join(home, 'auth.
     raise AssertionError('CODEX_HOME or its auth.json is readable from commands')
 print(json.dumps({'sandbox':'workspace-write','symlink_targets':sorted(paths)}))
 """.replace('CHECKOUT_INSTRUCTIONS', repr(str(CHECKOUT / 'AGENTS.md')))
+
+
+# Claude Code as the developer (#158). The judge (functionality evaluator and security
+# review) stays Codex; only `runtime.json`'s optional `developer` block selects Claude Code,
+# for the developer session and the condition's before-step and after-step sessions.
+CLAUDE_CODE = 'claude-code'
+CLAUDE_SKILLS_TARGET = '/home/developer/.claude/skills'
+# Sourced by Claude Code before each Bash command: the token-less proxy and the PyPI gateway,
+# as Codex's shell_environment_policy gives its commands.
+CLAUDE_COMMAND_ENV = '/home/developer/.po-command-env.sh'
+CLAUDE_TOKEN_VARIABLE = 'CLAUDE_CODE_OAUTH_TOKEN'
+# Fixed process settings: no memory, telemetry, updates, artifacts or optional traffic; Bash
+# commands get credentials scrubbed from their environment and their own PID namespace.
+CLAUDE_ENVIRONMENT = {'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB': '1', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1',
+                      'DISABLE_TELEMETRY': '1', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1',
+                      'DISABLE_UPDATES': '1', 'DISABLE_AUTOUPDATER': '1', 'CLAUDE_CODE_DISABLE_ARTIFACT': '1',
+                      'CLAUDE_ENV_FILE': CLAUDE_COMMAND_ENV}
+# Server-side tools that would bypass the network limit, as Codex's web search does.
+CLAUDE_DISALLOWED_TOOLS = ('WebSearch', 'WebFetch')
+CLAUDE_EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
+CLAUDE_MODEL = re.compile(r'claude-[a-z0-9][a-z0-9.-]*\Z')
+# The tool-only probe for Claude Code's image: no model, no credentials, no network.
+CLAUDE_PROBE = r"""
+import json, os, pathlib, sys
+assert os.getuid() != 0
+for path in ('/CLAUDE.md', '/workspace/CLAUDE.md', '/home/developer/.claude', CHECKOUT_INSTRUCTIONS):
+    assert not pathlib.Path(path).exists(), path
+paths = set()
+for name in ('python', 'python3', 'python'+str(sys.version_info.major)+'.'+str(sys.version_info.minor)):
+    p=pathlib.Path('/usr/local/bin')/name
+    assert p.is_file() and os.access(p,os.X_OK) and p.resolve() == pathlib.Path(sys.executable).resolve()
+    paths.add(str(p))
+    while p.is_symlink():
+        p=pathlib.Path(os.path.normpath(str(p.parent/os.readlink(p))))
+        assert str(p).startswith('/usr/local/bin/') and p.is_file() and os.access(p,os.X_OK)
+        paths.add(str(p))
+print(json.dumps({'sandbox':'claude-code','symlink_targets':sorted(paths)}))
+""".replace('CHECKOUT_INSTRUCTIONS', repr(str(CHECKOUT / 'AGENTS.md')))
+
+
+def claude_command(model, effort, agent_args=()):
+    """The `claude` argv for one headless session; the prompt comes on stdin."""
+    return ['claude', '-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--effort', effort,
+            '--permission-mode', 'bypassPermissions', '--strict-mcp-config',
+            '--disallowedTools', ','.join(CLAUDE_DISALLOWED_TOOLS), *agent_args]
+
+
+def command_env_script(address=GATEWAY_NAME):
+    """What Claude Code sources before each Bash command: the token-less proxy and package settings."""
+    exports = ''.join(f'export {name}={shlex.quote(value)}\n' for name, value in package_environment(address).items())
+    return exports + f'unset {CLAUDE_TOKEN_VARIABLE} {MODEL_TOKEN_VARIABLE}\n'
+
+
+def init_model(stdout):
+    """The model a Claude Code stream-json session reports in its `system` init event, or None."""
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get('type') == 'system' and event.get('subtype') == 'init':
+            return event.get('model')
+    return None
 
 
 # Hosted search bypasses every network limit and could find later requests in the
@@ -270,19 +334,46 @@ def host_settings(config):
 def read_config(path):
     config = json.loads(Path(path).read_text())
     keys = {'version', 'docker', 'image', 'auth_file', 'clean_runtime_review'}
-    if (not isinstance(config, dict) or not keys <= set(config) or set(config) - keys - set(HOST_SETTINGS)
+    if (not isinstance(config, dict) or not keys <= set(config) or set(config) - keys - set(HOST_SETTINGS) - {'developer'}
             or config.get('version') != '1'):
         raise ValueError('development runtime requires version 1 and explicit docker/image/auth_file/clean_runtime_review '
-                         '(optional: docker_socket, proc, workspace_mount)')
+                         '(optional: docker_socket, proc, workspace_mount, developer)')
     if not isinstance(config['image'], str) or not IMAGE_ID.fullmatch(config['image']):
         raise ValueError('development image must be pinned by a full local sha256 image ID')
     if not isinstance(config['clean_runtime_review'], str) or not config['clean_runtime_review'].strip():
         raise ValueError('a clean runtime review record is required')
+    if 'developer' in config:
+        developer_config(config['developer'])
     return config
 
 
-def load_config(path):
+DEVELOPER_KEYS = {'harness', 'image', 'auth_file', 'model', 'effort', 'clean_runtime_review'}
+
+
+def developer_config(block):
+    """The optional `developer` block (#158): Claude Code with its own image and login file, and an explicit
+    model and effort, for the developer and condition sessions only. The judge keeps the top-level Codex settings."""
+    if not isinstance(block, dict) or set(block) != DEVELOPER_KEYS or block['harness'] != CLAUDE_CODE:
+        raise ValueError(f'runtime developer block needs exactly {sorted(DEVELOPER_KEYS)} with harness {CLAUDE_CODE!r}')
+    if not isinstance(block['image'], str) or not IMAGE_ID.fullmatch(block['image']):
+        raise ValueError('developer image must be pinned by a full local sha256 image ID')
+    if not isinstance(block['model'], str) or not CLAUDE_MODEL.fullmatch(block['model']):
+        raise ValueError('developer model must be a full Claude model ID such as claude-opus-5-5, not an alias')
+    if block['effort'] not in CLAUDE_EFFORTS:
+        raise ValueError(f'developer effort must be one of {CLAUDE_EFFORTS}')
+    if not isinstance(block['clean_runtime_review'], str) or not block['clean_runtime_review'].strip():
+        raise ValueError('the developer image needs a clean runtime review record')
+    return block
+
+
+def load_config(path, developer=False):
+    """The runtime settings; with `developer`, a `developer` block replaces the harness, image and login."""
     config = read_config(path)
+    block = config.pop('developer', None)
+    config['harness'] = 'codex'
+    if developer and block is not None:
+        config.update({key: block[key] for key in ('image', 'auth_file', 'model', 'effort', 'clean_runtime_review')},
+                      harness=CLAUDE_CODE)
     config.update(host_settings(config))
     config['docker'] = DockerCLI(local_path(config['docker'], 'docker', executable=True), config['docker_socket'])
     config['auth_file'] = local_path(config['auth_file'], 'auth_file')
@@ -348,7 +439,7 @@ def inspect_image(docker, image):
     return {'id': image, 'environment_names': sorted(v.split('=', 1)[0] for v in config.get('Env') or [])}
 
 
-def load_allowlist(path=NETWORK_ALLOWLIST):
+def load_allowlist(path=NETWORK_ALLOWLIST, harness='codex'):
     raw = Path(path).read_text()
     # `network_measurement draft-allowlist` leaves TODO markers; enforcement must
     # refuse a draft until the owner has reviewed and removed every one.
@@ -363,15 +454,17 @@ def load_allowlist(path=NETWORK_ALLOWLIST):
     for entry in domains:
         if reason := unsafe_entry(entry):
             raise ValueError(f'network allowlist entry {entry!r} is refused: {reason}')
-    return {'domains': domains, 'model_domains': model_domains(document, domains)}
+    # The package domains are the same for both harnesses; only the model hosts differ (#158).
+    key = 'claude_code_model_domains' if harness == CLAUDE_CODE else 'model_domains'
+    return {'domains': domains, 'model_domains': model_domains(document, domains, key)}
 
 
-def model_domains(document, domains):
-    """Hosts only the Codex process may reach (with the per-run proxy token); never commands."""
-    models = document.get('model_domains')
+def model_domains(document, domains, key='model_domains'):
+    """Hosts only the agent process may reach (with the per-run proxy token); never commands."""
+    models = document.get(key)
     if (not isinstance(models, list) or not models
             or any(not isinstance(v, str) or normalise_host(v) != v for v in models)):
-        raise ValueError('network allowlist needs model_domains: exact lowercase domain names, no wildcards')
+        raise ValueError(f'network allowlist needs {key}: exact lowercase domain names, no wildcards')
     for entry in models:
         if reason := unsafe_entry(entry):
             raise ValueError(f'network allowlist model domain {entry!r} is refused: {reason}')
@@ -504,16 +597,18 @@ def cleanup_runtime(allocation_path, config_path, output):
 
 
 class DevelopmentRuntime:
-    def __init__(self, config_path, output, source, *, egress='allowlist', scripted_smoke=False):
+    def __init__(self, config_path, output, source, *, egress='allowlist', scripted_smoke=False, developer=False):
+        """`developer` selects runtime.json's `developer` block when it has one (Claude Code, #158)."""
         if egress not in EGRESS_MODES:
             raise ValueError(f'egress mode must be one of {EGRESS_MODES}')
         self.egress = egress
+        self.config = load_config(config_path, developer=developer)
+        self.harness = self.config['harness']
         # Log mode (the measurement) forwards every other destination, but the shipped
         # model_domains still need the per-run model credential, as every MODEL_PROVIDER
         # host does in both modes: commands never reach the model (#75).
-        self.allowlist = (load_allowlist() if egress == 'allowlist'
-                          else {'domains': [], 'model_domains': load_allowlist()['model_domains']})
-        self.config = load_config(config_path)
+        allowlist = load_allowlist(harness=self.harness)
+        self.allowlist = allowlist if egress == 'allowlist' else {'domains': [], 'model_domains': allowlist['model_domains']}
         c = self.config
         self.scripted_smoke = scripted_smoke
         if scripted_smoke:
@@ -528,6 +623,9 @@ class DevelopmentRuntime:
                 or output == source or source.is_relative_to(output)):
             raise ValueError('development output must be separate from research and task packages')
         self.image = inspect_image(c['docker'], c['image'])
+        if self.harness == CLAUDE_CODE:
+            self.prepare_claude_code(egress)
+            return
         # This probe runs tools, never a model. Fresh tmpfs home and no credentials.
         probe = ('test ! -e /AGENTS.md; test ! -e /AGENTS.override.md; '
                  'test ! -e /workspace/AGENTS.md; '
@@ -578,15 +676,57 @@ class DevelopmentRuntime:
                                   **({'log_policy':LOG_POLICY, 'model_domains':self.allowlist['model_domains']}
                                      if egress == 'log' else {})}}
 
-    def execute(self, workspace, request, stdout, stderr, *, skills=None, reference=None, codex_args=()):
-        """Run one Codex session; `codex_args` are extra `codex exec` options (the final review's model and schema)."""
+    def prepare_claude_code(self, egress):
+        """Claude Code's preflight: its version and the image's interpreters, without model, login or network."""
+        c = self.config
+        probe = ('test ! -e /CLAUDE.md; test ! -e /workspace/CLAUDE.md; command -v python; command -v node; '
+                 'command -v git; python -c "import sqlite3, venv"; exec "$@"')
+        version = preflight_run(c['docker'], ['--network', 'none', *restrictions(nested_sandbox=True, proc=c['proc']),
+                                '--entrypoint', '/bin/sh', c['image'], '-eu', '-c', probe, '--', 'claude', '--version'])
+        claude_version = version.strip().splitlines()[-1] if version.strip() else None
+        if not claude_version or not claude_version.endswith('(Claude Code)'):
+            raise ValueError('prepared runtime did not report a Claude Code version')
+        attest = preflight_run(c['docker'], ['--network', 'none', *restrictions(nested_sandbox=True, proc=c['proc']),
+            '--tmpfs', '/workspace:rw,exec,nosuid,nodev,size=256m,mode=1777', '--entrypoint', 'python',
+            c['image'], '-I', '-c', CLAUDE_PROBE, 'po-claude-preflight-v1'], timeout=60)
+        try:
+            attestation = json.loads(attest)
+        except (TypeError, ValueError) as error:
+            raise ValueError('Claude Code preflight did not report valid evidence') from error
+        paths = attestation.get('symlink_targets') if isinstance(attestation, dict) else None
+        if (not isinstance(paths, list) or not paths
+                or any(not isinstance(v, str) or not re.fullmatch(r'/usr/local/bin/python(?:3(?:\.[0-9]+)?)?', v) for v in paths)):
+            raise ValueError('Claude Code preflight returned invalid runtime interpreter paths')
+        self.snapshot_binding = {'image': c['image'], 'symlink_targets': sorted(set(paths))}
+        self.version = {'sandbox_policy_sha256': hashlib.sha256(SANDBOX_POLICY.read_bytes()).hexdigest(),
+                        'temporary_filesystems': 'exec,nosuid,nodev',
+                        'docker_host': {'proc': c['proc'], 'workspace_mount': c['workspace_mount']},
+                        'snapshot_binding': self.snapshot_binding, 'runtime_user': runtime_user(),
+                        'harness': CLAUDE_CODE, 'claude_code': claude_version,
+                        'model': c['model'], 'effort': c['effort'],
+                        'claude_argv': claude_command(c['model'], c['effort']), 'claude_environment': CLAUDE_ENVIRONMENT,
+                        'command_environment': command_env_script(),
+                        'image': c['image'], 'adapter': ADAPTER, 'web_search': WEB_SEARCH,
+                        'egress': {'mode': egress, 'port': EGRESS_PORT,
+                                   'allowlist_sha256': hashlib.sha256(NETWORK_ALLOWLIST.read_bytes()).hexdigest(),
+                                   'proxy_sha256': hashlib.sha256(EGRESS_PROXY.read_bytes()).hexdigest(),
+                                   'model_credential': MODEL_CREDENTIAL, 'pypi_gateway': PYPI_GATEWAY,
+                                   'model_provider_hosts': list(MODEL_PROVIDER), 'proxy_alias': GATEWAY_NAME,
+                                   'model_domains': self.allowlist['model_domains'],
+                                   **({'log_policy': LOG_POLICY} if egress == 'log' else {})}}
+
+    def execute(self, workspace, request, stdout, stderr, *, skills=None, reference=None, codex_args=(), agent_args=()):
+        """Run one agent session; `codex_args` are extra `codex exec` options (the final review's model and schema),
+        `agent_args` extra `claude` options (C5's review schema) when the runtime runs Claude Code."""
+        claude = self.harness == CLAUDE_CODE
         c = self.config
         workspace = Path(workspace).resolve()
         if any(v in str(workspace) for v in (',', '\n', '\r')):
             raise ValueError('workspace path cannot contain commas/newlines')
         skill_mount = []
         staged = {}
-        for kind, source, target in (('skills', skills, SKILLS_TARGET), ('reference', reference, REFERENCE_TARGET)):
+        for kind, source, target in (('skills', skills, CLAUDE_SKILLS_TARGET if claude else SKILLS_TARGET),
+                                     ('reference', reference, REFERENCE_TARGET)):
             if source is None:
                 continue
             source = Path(source).resolve()
@@ -631,6 +771,11 @@ class DevelopmentRuntime:
                     'web_search':WEB_SEARCH, 'model_provider':'openai', 'cli_auth_credentials_store':'file'}
         codex.extend(configuration_args(settings))
         codex.append('-')
+        if claude:
+            # The OAuth token reaches only the Claude Code process, from the Docker client's environment.
+            boot = ('printf "%s" "$PO_COMMAND_ENV" > ' + CLAUDE_COMMAND_ENV + '; unset PO_COMMAND_ENV; '
+                    + MODEL_PROXY_BOOT + 'exec "$@"')
+            settings = {'argv': claude_command(c['model'], c['effort'], agent_args), 'environment': CLAUDE_ENVIRONMENT}
         allocation_path = workspace.parent / 'runtime.json'
         egress_log = workspace.parent / 'egress.jsonl'
         removals = [['rm', '-f', name], ['rm', '-f', egress['container']], ['network', 'rm', egress['network']],
@@ -685,6 +830,13 @@ class DevelopmentRuntime:
                 if self.scripted_smoke:
                     argv += ['--entrypoint', '/bin/sh', c['image'], '-eu', '-c',
                              'test "$(cat)" = "Create hello.txt containing hello." && printf "hello\n" > /workspace/hello.txt']
+                elif claude:
+                    argv += ['--env', MODEL_TOKEN_VARIABLE, '--env', CLAUDE_TOKEN_VARIABLE,
+                             '--env', 'PO_COMMAND_ENV=' + command_env_script(),
+                             *[item for name, value in CLAUDE_ENVIRONMENT.items() for item in ('--env', f'{name}={value}')],
+                             '--entrypoint', '/bin/sh', c['image'], '-eu', '-c', boot, '--', *settings['argv']]
+                    environment[MODEL_TOKEN_VARIABLE] = model_token
+                    environment[CLAUDE_TOKEN_VARIABLE] = Path(c['auth_file']).read_text().strip()
                 else:
                     argv += ['--env', MODEL_TOKEN_VARIABLE,
                              '--mount', f'type=bind,src={c["auth_file"]},dst=/run/subscription-auth.json,readonly',
@@ -737,14 +889,26 @@ class DevelopmentRuntime:
             'method':'docker stats --no-stream MemUsage, sampled with a 0.5s pause between calls',
             'scope':'development container working set reported by Docker; all processes',
             'limitations':'formatted/rounded sampled values, not RSS or a guaranteed peak; brief processes may be missed'}
-        evidence['codex'] = {'harness':'codex-cli', 'version':self.version['codex'],
-            'access_mode':'existing-chatgpt-subscription', 'authentication_verified':None,
-            'authentication_guard':'before exec, require Codex login status to report Logged in using ChatGPT; raw status discarded',
-            'model':None, 'reasoning_effort':None, 'requested_model':'default',
-            'requested_reasoning_effort':'default', 'settings':settings, 'hosted_model_memory':None,
-            'clean_runtime_review':c['clean_runtime_review'],
-            'filesystem_boundary':'disposable container; only workspace and subscription auth file are mounted'
-                                  + ('; the workspace is a per-attempt Docker volume copied in and out by the controller' if in_volume else '')}
+        if claude:
+            if hasattr(stdout, 'flush'):
+                stdout.flush()
+            path = getattr(stdout, 'name', None)
+            text = Path(path).read_text() if isinstance(path, str) and Path(path).is_file() else getattr(stdout, 'getvalue', str)()
+            evidence['claude_code'] = {'harness': CLAUDE_CODE, 'version': self.version['claude_code'],
+                'access_mode': 'existing-claude-subscription-oauth-token', 'requested_model': c['model'],
+                'model': init_model(text), 'requested_effort': c['effort'], 'settings': settings,
+                'clean_runtime_review': c['clean_runtime_review'],
+                'filesystem_boundary': 'disposable container; only the workspace (and condition files) are mounted; '
+                                       'the login token is an environment variable of the Claude Code process'}
+        else:
+            evidence['codex'] = {'harness':'codex-cli', 'version':self.version['codex'],
+                'access_mode':'existing-chatgpt-subscription', 'authentication_verified':None,
+                'authentication_guard':'before exec, require Codex login status to report Logged in using ChatGPT; raw status discarded',
+                'model':None, 'reasoning_effort':None, 'requested_model':'default',
+                'requested_reasoning_effort':'default', 'settings':settings, 'hosted_model_memory':None,
+                'clean_runtime_review':c['clean_runtime_review'],
+                'filesystem_boundary':'disposable container; only workspace and subscription auth file are mounted'
+                                      + ('; the workspace is a per-attempt Docker volume copied in and out by the controller' if in_volume else '')}
         log = egress_log.read_text() if egress_log.is_file() else ''
         evidence.update(staged)
         evidence['egress'] = {'mode':self.egress, 'log':str(egress_log), **self.version['egress'],

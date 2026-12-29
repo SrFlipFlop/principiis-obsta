@@ -91,7 +91,9 @@ GATEWAY_NAME = 'egress-proxy'
 # if also listed in `model_domains`. The loader refuses them in `domains`. A suffix also
 # covers its subdomains. Not exhaustive (other providers or resellers would need their own
 # key, which commands do not have); `allowlist` mode is default-deny regardless.
-MODEL_PROVIDER = ('openai.com', 'chatgpt.com', 'chat.com', 'oaistatic.com', 'oaiusercontent.com')
+# Anthropic's hosts serve Claude Code (#158): api.anthropic.com, claude.ai and platform.claude.com.
+MODEL_PROVIDER = ('openai.com', 'chatgpt.com', 'chat.com', 'oaistatic.com', 'oaiusercontent.com',
+                  'anthropic.com', 'claude.ai', 'claude.com')
 
 
 def never_allowed(host):
