@@ -147,9 +147,11 @@ CLAUDE_SKILLS_TARGET = '/home/developer/.claude/skills'
 # as Codex's shell_environment_policy gives its commands.
 CLAUDE_COMMAND_ENV = '/home/developer/.po-command-env.sh'
 CLAUDE_TOKEN_VARIABLE = 'CLAUDE_CODE_OAUTH_TOKEN'
-# Fixed process settings: no memory, telemetry, updates, artifacts or optional traffic; Bash
-# commands get credentials scrubbed from their environment and their own PID namespace.
-CLAUDE_ENVIRONMENT = {'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB': '1', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1',
+# Fixed process settings: no memory, telemetry, updates, artifacts or optional traffic. No
+# CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: its hardened mode makes package manifests, lock files and .env
+# read-only to commands (npm install fails). Commands cannot read the token anyway: the command
+# environment unsets it and Claude Code's sandbox gives them their own PID namespace (CLAUDE_SETTINGS).
+CLAUDE_ENVIRONMENT = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1',
                       'DISABLE_TELEMETRY': '1', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1',
                       'DISABLE_UPDATES': '1', 'DISABLE_AUTOUPDATER': '1', 'CLAUDE_CODE_DISABLE_ARTIFACT': '1',
                       'CLAUDE_ENV_FILE': CLAUDE_COMMAND_ENV}
@@ -176,13 +178,13 @@ print(json.dumps({'sandbox':'claude-code','symlink_targets':sorted(paths)}))
 """.replace('CHECKOUT_INSTRUCTIONS', repr(str(CHECKOUT / 'AGENTS.md')))
 
 
-# The coding tools, named both as available and as allowed: with the credential scrub on, Claude Code
-# ignores bypassPermissions, so a headless session needs its tools listed. Cloud, scheduling and web tools
+# The coding tools, named both as available and as allowed, so a headless session runs them without
+# asking and has nothing else. Cloud, scheduling and web tools
 # are never available.
 CLAUDE_TOOLS = 'Bash,Read,Edit,Write,Skill,Task'
 
 
-# Claude Code's own command sandbox (bubblewrap, socat), required once the credential scrub is on. Its
+# Claude Code's own command sandbox (bubblewrap, socat): commands get their own PID namespace. Its
 # proxy forwards command traffic through the Claude process's proxy, which carries the model credential,
 # so it must refuse every model-provider host itself. Other hosts are left to the egress proxy, so
 # commands reach what the Codex developer's commands reach. Claude Code's bundled skills (security-review

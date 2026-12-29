@@ -1017,7 +1017,9 @@ class ClaudeCodeDeveloperTests(unittest.TestCase):
                          ['--permission-mode', 'dontAsk'], ['--json-schema', '{}'],
                          ['--tools', 'Bash,Read,Edit,Write,Skill,Task'], ['--allowedTools', 'Bash,Read,Edit,Write,Skill,Task']):
                 self.assertIn(flag, [claude[i:i + 2] for i in range(len(claude))])
-            self.assertIn('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1', argv)
+            # The scrub's hardened mode makes package manifests and .env read-only to commands; the
+            # sandbox (own PID namespace) and the command environment's unset hide the token instead.
+            self.assertFalse(any(v.startswith('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB') for v in argv))
             self.assertIn('--no-session-persistence', claude)
             self.assertTrue(any('dst=/home/developer/.claude/skills,readonly' in v for v in argv))
             command_env = next(v for v in argv if v.startswith('PO_COMMAND_ENV='))
